@@ -1,4 +1,4 @@
--- CHARLINN E BELLA V13 | CORREÇÃO DE MIRA NPC
+-- CHARLINN E BELLA V14 | FILTRO ALIADOS E INIMIGOS
 -- CLIENTE: executar o HUB como antes.
 -- SERVIDOR: colocar este mesmo codigo em ModuleScript CB_Penetration
 -- no ServerScriptService e requerer pelo sistema de armas autorizado.
@@ -881,10 +881,18 @@ local HSStatus = Label(
 
 HSStatus.TextColor3 = C.PinkSoft
 
-local HSTargetMode = {Value = "all"}
+local HSTargetMode = {Value = "all", Allies = false, Enemies = true}
 function HSTargetMode.refresh()
     local names = {all = "TODOS", npc = "SOMENTE NPCs", player = "SOMENTE PLAYERS"}
     HSTargetMode.Button.Text = "🎯 ALVOS: " .. names[HSTargetMode.Value]
+    if HSTargetMode.AlliesButton then
+        HSTargetMode.AlliesButton.Text = HSTargetMode.Allies and "♥ MIRAR EM ALIADOS: ON" or "♡ MIRAR EM ALIADOS: OFF"
+        HSTargetMode.AlliesButton.BackgroundColor3 = HSTargetMode.Allies and C.Pink or C.Panel
+    end
+    if HSTargetMode.EnemiesButton then
+        HSTargetMode.EnemiesButton.Text = HSTargetMode.Enemies and "♥ MIRAR EM INIMIGOS: ON" or "♡ MIRAR EM INIMIGOS: OFF"
+        HSTargetMode.EnemiesButton.BackgroundColor3 = HSTargetMode.Enemies and C.Pink or C.Panel
+    end
 end
 HSTargetMode.Button = Button(HSSection, "🎯 ALVOS: TODOS", function()
     local nextMode = {all = "npc", npc = "player", player = "all"}
@@ -892,6 +900,27 @@ HSTargetMode.Button = Button(HSSection, "🎯 ALVOS: TODOS", function()
     if HSConnection then HSConnection.Target = nil end
     HSTargetMode.refresh()
 end)
+
+HSTargetMode.AlliesButton = Button(HSSection, "♡ MIRAR EM ALIADOS: OFF", function()
+    HSTargetMode.Allies = not HSTargetMode.Allies
+    if HSConnection then HSConnection.Target = nil end
+    HSTargetMode.refresh()
+end)
+HSTargetMode.EnemiesButton = Button(HSSection, "♥ MIRAR EM INIMIGOS: ON", function()
+    HSTargetMode.Enemies = not HSTargetMode.Enemies
+    if HSConnection then HSConnection.Target = nil end
+    HSTargetMode.refresh()
+end)
+HSTargetMode.refresh()
+
+function HSTargetMode.acceptPlayer(target)
+    if not target then return true end -- NPCs permanecem no filtro anterior.
+    local sameTeam = not Player.Neutral and not target.Neutral
+        and Player.Team ~= nil and target.Team == Player.Team
+    if sameTeam then return HSTargetMode.Allies end
+    -- Jogadores de outros times e jogadores sem time.
+    return HSTargetMode.Enemies
+end
 
 local HSButton
 
@@ -1281,7 +1310,7 @@ local function HSGetBestTarget(PreviousTarget)
         local allowed = HSTargetMode.Value == "all"
             or (HSTargetMode.Value == "npc" and not TargetPlayer)
             or (HSTargetMode.Value == "player" and TargetPlayer ~= nil)
-        if allowed and HSIsValidTarget(Model, TargetPlayer) then
+        if allowed and HSTargetMode.acceptPlayer(TargetPlayer) and HSIsValidTarget(Model, TargetPlayer) then
             local AimPart = GetHSAimPart(Model)
 
             if AimPart then
@@ -3459,7 +3488,7 @@ end)
             if loading or not supported or not enabled then return end
             local ok, err = pcall(function()
                 local d = {enabled = true, version = 4, page = CurrentPage,
-                    targetMode = HSTargetMode.Value, supreme = SupremeAim.Enabled, penetration = Penetration.desired, hs = HSEnabled, aim = "Head", fov = FOVRadius, smooth = HSAimSmoothness,
+                    targetMode = HSTargetMode.Value, aimAllies = HSTargetMode.Allies, aimEnemies = HSTargetMode.Enemies, supreme = SupremeAim.Enabled, penetration = Penetration.desired, hs = HSEnabled, aim = "Head", fov = FOVRadius, smooth = HSAimSmoothness,
                     espTeam = ESPTeamEnabled, espEnemy = ESPEnemyEnabled, espNPC = NPCESP.Enabled,
                     teamColor = rgb(TeamColor), enemyColor = rgb(EnemyColor), selectedColor = rgb(SelectedColor),
                     arc = SelectedArc, minimized = minimized, active = {fly = FlyEnabled, noclip = NoclipEnabled, kill = LoopKillEnabled, teleport = TeleportLoopEnabled, farm = FarmLoopAtivo},
@@ -3503,6 +3532,9 @@ end)
                     HSTargetMode.Value = d.targetMode
                     HSTargetMode.refresh()
                 end
+                if type(d.aimAllies) == "boolean" then HSTargetMode.Allies = d.aimAllies end
+                if type(d.aimEnemies) == "boolean" then HSTargetMode.Enemies = d.aimEnemies end
+                HSTargetMode.refresh()
                 SupremeAim.Enabled = d.supreme ~= false
                 UpdateSmoothness(tonumber(d.smooth) or HSAimSmoothness)
                 if type(d.hs) == "boolean" and HSEnabled ~= d.hs then
