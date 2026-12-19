@@ -1,4 +1,4 @@
--- CHARLINN E BELLA V14 | FILTRO ALIADOS E INIMIGOS
+-- CHARLINN E BELLA V15 | ESP DISTÂNCIA
 -- CLIENTE: executar o HUB como antes.
 -- SERVIDOR: colocar este mesmo codigo em ModuleScript CB_Penetration
 -- no ServerScriptService e requerer pelo sistema de armas autorizado.
@@ -1467,7 +1467,7 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
 
     local ESPTeamEnabled = true
     local ESPEnemyEnabled = true
-    local NPCESP = {Enabled = true, Color = Color3.fromRGB(255, 210, 65), elapsed = 0}
+    local NPCESP = {Enabled = true, ShowDistance = false, Color = Color3.fromRGB(255, 210, 65), elapsed = 0}
 
     local TeamColor = Color3.fromRGB(70, 170, 255)
     local EnemyColor = Color3.fromRGB(255, 65, 65)
@@ -1616,7 +1616,22 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
         data.Highlight.FillColor = color
         data.Highlight.OutlineColor = color
         data.NameLabel.TextColor3 = color
-        data.NameLabel.Text = displayName
+        -- Mede a distância em studs do personagem local até o alvo.
+        local distanceText = displayName
+        local showDistance = NPCESP.ShowDistance
+        if showDistance then
+            local localRoot = GetRoot()
+            local targetRoot = character:FindFirstChild("HumanoidRootPart")
+            if not targetRoot or not targetRoot:IsA("BasePart") then targetRoot = head end
+            if localRoot and targetRoot then
+                local distance = math.floor((localRoot.Position - targetRoot.Position).Magnitude + 0.5)
+                distanceText = displayName .. "\n" .. tostring(distance) .. " studs"
+            else
+                showDistance = false
+            end
+        end
+        data.Billboard.Size = UDim2.fromOffset(180, showDistance and 52 or 35)
+        data.NameLabel.Text = distanceText
     end
 
     local function UpdateESP()
@@ -1658,7 +1673,17 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
             NPCESP.Button.Text = NPCESP.Enabled and "♥ ESP NPC: ON" or "♡ ESP NPC: OFF"
             NPCESP.Button.BackgroundColor3 = NPCESP.Enabled and C.Pink or C.Panel
         end
+        if NPCESP.DistanceButton then
+            NPCESP.DistanceButton.Text = NPCESP.ShowDistance and "♥ MOSTRAR DISTÂNCIA: ON" or "♡ MOSTRAR DISTÂNCIA: OFF"
+            NPCESP.DistanceButton.BackgroundColor3 = NPCESP.ShowDistance and C.Pink or C.Panel
+        end
     end
+
+    NPCESP.DistanceButton = Button(ESPSection, "♡ MOSTRAR DISTÂNCIA: OFF", function()
+        NPCESP.ShowDistance = not NPCESP.ShowDistance
+        UpdateESP()
+        UpdateESPStatus()
+    end)
 
     NPCESP.Button = Button(ESPSection, "♥ ESP NPC: ON", function()
         NPCESP.Enabled = not NPCESP.Enabled
@@ -3489,7 +3514,7 @@ end)
             local ok, err = pcall(function()
                 local d = {enabled = true, version = 4, page = CurrentPage,
                     targetMode = HSTargetMode.Value, aimAllies = HSTargetMode.Allies, aimEnemies = HSTargetMode.Enemies, supreme = SupremeAim.Enabled, penetration = Penetration.desired, hs = HSEnabled, aim = "Head", fov = FOVRadius, smooth = HSAimSmoothness,
-                    espTeam = ESPTeamEnabled, espEnemy = ESPEnemyEnabled, espNPC = NPCESP.Enabled,
+                    espTeam = ESPTeamEnabled, espEnemy = ESPEnemyEnabled, espNPC = NPCESP.Enabled, espDistance = NPCESP.ShowDistance,
                     teamColor = rgb(TeamColor), enemyColor = rgb(EnemyColor), selectedColor = rgb(SelectedColor),
                     arc = SelectedArc, minimized = minimized, active = {fly = FlyEnabled, noclip = NoclipEnabled, kill = LoopKillEnabled, teleport = TeleportLoopEnabled, farm = FarmLoopAtivo},
                     movement = AppliedMovement, size = {Main.Size.X.Scale, Main.Size.X.Offset, Main.Size.Y.Scale, Main.Size.Y.Offset}, fields = {}, tp = {}, farm = {}, delay = TeleportDelay, interval = SpecialInterval, fly = FlySpeed,
@@ -3543,6 +3568,7 @@ end)
                 if type(d.espTeam) == "boolean" then ESPTeamEnabled = d.espTeam end
                 if type(d.espEnemy) == "boolean" then ESPEnemyEnabled = d.espEnemy end
                 if type(d.espNPC) == "boolean" then NPCESP.Enabled = d.espNPC end
+                if type(d.espDistance) == "boolean" then NPCESP.ShowDistance = d.espDistance end
                 TeamColor = restoreColor(d.teamColor, TeamColor)
                 EnemyColor = restoreColor(d.enemyColor, EnemyColor)
                 SelectedColor = restoreColor(d.selectedColor, SelectedColor)
