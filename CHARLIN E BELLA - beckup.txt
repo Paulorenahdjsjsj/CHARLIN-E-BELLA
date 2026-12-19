@@ -1,10 +1,15 @@
--- CHARLINN E BELLA V17 | CONTROLES TÁTICOS
+-- CHARLINN E BELLA V31 | ROSA NEON + KILL NPC LOCAL
 -- CLIENTE: executar o HUB como antes.
 -- SERVIDOR: colocar este mesmo codigo em ModuleScript CB_Penetration
 -- no ServerScriptService e requerer pelo sistema de armas autorizado.
 -- Somente o servidor pode habilitar a penetracao real de objetos.
 -- A funcao retornada no servidor e Cast(player, origin, direction, ignored).
 -- O HUB isolado nao instala codigo no servidor.
+-- KILL NPC: prévia local quando o serviço não existe.
+-- Para efeitos reais no jogo próprio, o Script opcional CB_NPCControl no servidor
+-- processa NPCs marcados com a tag CB_KillNPC. Não requer penetração.
+-- Farm de rota funciona no cliente; especial usa um BindableEvent CB_FarmSpecial
+-- no botão do jogo, conectado à ação autorizada pelo desenvolvedor.
 
 if game:GetService("RunService"):IsServer() then
     -- ModuleScript: ServerScriptService.CB_Penetration
@@ -22,6 +27,51 @@ if game:GetService("RunService"):IsServer() then
         return RunService:IsStudio()
             or (game.CreatorType == Enum.CreatorType.User and game.CreatorId == player.UserId)
             or authorizedIds[player.UserId] == true
+    end
+
+    -- Serviço independente do sistema de armas.
+    if script.Name=="CB_NPCControl" then
+        local tags=game:GetService("CollectionService")
+        local remote=ReplicatedStorage:FindFirstChild("CB_NPCControl")
+        if not remote then
+            remote=Instance.new("RemoteFunction")
+            remote.Name="CB_NPCControl"
+            remote.Parent=ReplicatedStorage
+        end
+        assert(remote:IsA("RemoteFunction"),"CB_NPCControl deve ser RemoteFunction")
+        local last={}
+        remote.OnServerInvoke=function(player,action,radius)
+            if not authorized(player) then return false,0,"Não autorizado" end
+            if (action~="Count" and action~="Kill") or type(radius)~="number" or radius~=radius or radius<5 or radius>300 then
+                return false,0,"Configuração inválida"
+            end
+            if last[player] and os.clock()-last[player]<0.20 then return false,0,"Aguarde o intervalo" end
+            last[player]=os.clock()
+            local char=player.Character
+            local root=char and char:FindFirstChild("HumanoidRootPart")
+            local hum=char and char:FindFirstChildOfClass("Humanoid")
+            if not root or not hum or hum.Health<=0 then return false,0,"Personagem indisponível" end
+            local count=0
+            local characters={}
+            for _,p in ipairs(Players:GetPlayers()) do if p.Character then table.insert(characters,p.Character) end end
+            for _,npc in ipairs(tags:GetTagged("CB_KillNPC")) do
+                if npc:IsA("Model") and npc:IsDescendantOf(workspace) then
+                    local isPlayer=false
+                    for _,model in ipairs(characters) do
+                        if npc==model or npc:IsDescendantOf(model) or model:IsDescendantOf(npc) then isPlayer=true; break end
+                    end
+                    local targetHum=npc:FindFirstChildOfClass("Humanoid")
+                    local targetRoot=npc:FindFirstChild("HumanoidRootPart") or npc.PrimaryPart
+                    if not isPlayer and targetHum and targetHum.Health>0 and targetRoot and targetRoot:IsA("BasePart") and (targetRoot.Position-root.Position).Magnitude<=radius then
+                        if action=="Kill" then targetHum.Health=0 end
+                        count=count+1
+                    end
+                end
+            end
+            return true,count,action=="Count" and "NPCs encontrados" or "NPCs processados"
+        end
+        Players.PlayerRemoving:Connect(function(player) last[player]=nil end)
+        return {}
     end
 
     local remote = ReplicatedStorage:FindFirstChild("CB_Penetration")
@@ -86,7 +136,7 @@ end
 
     --==============================================================
     -- CHARLINN E BELLA | TIPO CENA DE NOVELA
-    -- HUB MOBILE + PC | KILL NPC + AUTO FARME
+    -- HUB MOBILE + PC | MIRA + ESP + MOVIMENTO
     -- CORAÇÃO FLUTUANTE | MINIMIZAR / REABRIR
     -- SEM SISTEMA VIP / SEM GAME PASS
     --==============================================================
@@ -138,16 +188,16 @@ end
     --==============================================================
 
     local C = {
-        Background = Color3.fromRGB(12, 17, 16),
-        Panel = Color3.fromRGB(19, 26, 24),
-        Panel2 = Color3.fromRGB(27, 36, 32),
+        Background = Color3.fromRGB(9, 10, 14),
+        Panel = Color3.fromRGB(15, 17, 23),
+        Panel2 = Color3.fromRGB(22, 24, 32),
 
-        Pink = Color3.fromRGB(35, 104, 73),
-        PinkLight = Color3.fromRGB(91, 225, 148),
-        PinkSoft = Color3.fromRGB(164, 236, 194),
+        Pink = Color3.fromRGB(112, 22, 72),
+        PinkLight = Color3.fromRGB(255, 65, 177),
+        PinkSoft = Color3.fromRGB(255, 188, 230),
 
-        White = Color3.fromRGB(232, 242, 236),
-        Muted = Color3.fromRGB(148, 167, 155),
+        White = Color3.fromRGB(234, 242, 248),
+        Muted = Color3.fromRGB(160, 170, 188),
 
         Green = Color3.fromRGB(91, 225, 148),
         Red = Color3.fromRGB(245, 108, 108),
@@ -174,6 +224,120 @@ end
         warn("[CHARLINN E BELLA] Usando PlayerGui: " .. tostring(parentError))
     end
 
+    -- Abertura animada original, sem imagens externas.
+    do
+        local ok, err = pcall(function()
+            local shade = Instance.new("Frame")
+            shade.Name = "CB_Intro"
+            shade.Size = UDim2.fromScale(1,1)
+            shade.BackgroundColor3 = Color3.fromRGB(8,4,8)
+            shade.BackgroundTransparency = 1
+            shade.BorderSizePixel = 0
+            shade.Active = true
+            shade.ZIndex = 200
+            shade.Parent = Gui
+
+            local panel = Instance.new("Frame")
+            panel.AnchorPoint = Vector2.new(0.5,0.5)
+            panel.Position = UDim2.fromScale(0.5,0.5)
+            panel.Size = UDim2.fromOffset(480,220)
+            panel.BackgroundColor3 = C.Background
+            panel.BackgroundTransparency = 1
+            panel.BorderSizePixel = 0
+            panel.ClipsDescendants = true
+            panel.ZIndex = 201
+            panel.Parent = shade
+            Instance.new("UICorner",panel).CornerRadius = UDim.new(0,14)
+            local outline = Instance.new("UIStroke")
+            outline.Color = C.PinkLight
+            outline.Thickness = 1.5
+            outline.Transparency = 1
+            outline.Parent = panel
+
+            local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(480,320)
+            local fit = math.min(1, math.max(0.1,(viewport.X-24)/480),math.max(0.1,(viewport.Y-24)/220))
+            local zoom = Instance.new("UIScale")
+            zoom.Scale = fit*0.86
+            zoom.Parent = panel
+
+            local function label(text, size, position, dimensions, font, color)
+                local item = Instance.new("TextLabel")
+                item.BackgroundTransparency = 1
+                item.Size = dimensions
+                item.Position = position
+                item.Text = text
+                item.TextSize = size
+                item.Font = font
+                item.TextColor3 = color
+                item.TextTransparency = 1
+                item.ZIndex = 203
+                item.Parent = panel
+                return item
+            end
+            local emblem = label("CB",28,UDim2.fromOffset(194,22),UDim2.fromOffset(92,52),Enum.Font.GothamBlack,C.PinkLight)
+            local logo = label("CHARLINN E BELLA",34,UDim2.fromOffset(18,89),UDim2.fromOffset(444,55),Enum.Font.GothamBlack,C.White)
+            local gradient = Instance.new("UIGradient")
+            gradient.Color = ColorSequence.new({
+                ColorSequenceKeypoint.new(0,Color3.fromRGB(255,174,221)),
+                ColorSequenceKeypoint.new(0.5,Color3.fromRGB(255,255,255)),
+                ColorSequenceKeypoint.new(1,Color3.fromRGB(255,33,157))
+            })
+            gradient.Offset = Vector2.new(-1,0)
+            gradient.Parent = logo
+            local track = Instance.new("Frame")
+            track.Size = UDim2.fromOffset(320,3)
+            track.Position = UDim2.fromOffset(80,178)
+            track.BackgroundColor3 = C.Panel2
+            track.BackgroundTransparency = 1
+            track.BorderSizePixel = 0
+            track.ZIndex = 202
+            track.Parent = panel
+            Instance.new("UICorner",track).CornerRadius = UDim.new(1,0)
+            local fill = Instance.new("Frame")
+            fill.Size = UDim2.fromScale(0,1)
+            fill.BackgroundColor3 = C.PinkLight
+            fill.BackgroundTransparency = 1
+            fill.BorderSizePixel = 0
+            fill.ZIndex = 203
+            fill.Parent = track
+            Instance.new("UICorner",fill).CornerRadius = UDim.new(1,0)
+
+            local function tween(object, seconds, props, style)
+                local animation = TweenService:Create(object,TweenInfo.new(seconds,style or Enum.EasingStyle.Quart,Enum.EasingDirection.Out),props)
+                animation:Play()
+                return animation
+            end
+            tween(shade,0.38,{BackgroundTransparency=0.46})
+            tween(panel,0.42,{BackgroundTransparency=0.03})
+            tween(outline,0.42,{Transparency=0.23})
+            tween(zoom,0.55,{Scale=fit},Enum.EasingStyle.Back)
+            tween(emblem,0.50,{TextTransparency=0})
+            task.wait(0.20)
+            if not Gui.Parent then return end
+            logo.Position = UDim2.fromOffset(18,99)
+            tween(logo,0.50,{TextTransparency=0,Position=UDim2.fromOffset(18,82)})
+            tween(gradient,1.10,{Offset=Vector2.new(1,0)},Enum.EasingStyle.Sine)
+            tween(track,0.25,{BackgroundTransparency=0})
+            fill.BackgroundTransparency = 0
+            tween(fill,1.25,{Size=UDim2.fromScale(1,1)},Enum.EasingStyle.Linear)
+            task.wait(1.35)
+            if not Gui.Parent then return end
+            tween(emblem,0.28,{TextTransparency=1})
+            tween(logo,0.28,{TextTransparency=1})
+            tween(track,0.28,{BackgroundTransparency=1})
+            tween(fill,0.28,{BackgroundTransparency=1})
+            tween(outline,0.30,{Transparency=1})
+            tween(panel,0.32,{BackgroundTransparency=1})
+            tween(zoom,0.32,{Scale=fit*1.04})
+            tween(shade,0.34,{BackgroundTransparency=1})
+            task.wait(0.36)
+        end)
+        local intro = Gui:FindFirstChild("CB_Intro")
+        if intro then intro:Destroy() end
+        if not ok then warn("[CHARLINN E BELLA] Introdução: "..tostring(err)) end
+    end
+    if not Gui.Parent then return end
+
     local Scale = Instance.new("UIScale")
     Scale.Scale = 1
 
@@ -183,7 +347,7 @@ end
 
     local Main = Instance.new("Frame")
     Main.Name = "Main"
-    Main.Size = UDim2.new(0, 520, 450)
+    Main.Size = UDim2.fromOffset(750, 490)
     Main.Position = UDim2.new(0.5, 0, 0.5, 0)
     Main.AnchorPoint = Vector2.new(0.5, 0.5)
     Main.BackgroundColor3 = C.Background
@@ -196,17 +360,17 @@ end
 
     local MainSize = Instance.new("UISizeConstraint")
     MainSize.MinSize = Vector2.new(290, 300)
-    MainSize.MaxSize = Vector2.new(600, 690)
+    MainSize.MaxSize = Vector2.new(820, 690)
     MainSize.Parent = Main
 
     local MainCorner = Instance.new("UICorner")
-    MainCorner.CornerRadius = UDim.new(0, 8)
+    MainCorner.CornerRadius = UDim.new(0, 12)
     MainCorner.Parent = Main
 
     local MainStroke = Instance.new("UIStroke")
     MainStroke.Color = C.PinkLight
-    MainStroke.Thickness = 1
-    MainStroke.Transparency = 0.25
+    MainStroke.Thickness = 1.5
+    MainStroke.Transparency = 0.56
     MainStroke.Parent = Main
 
     --==============================================================
@@ -222,20 +386,32 @@ end
 
     local HeaderGradient = Instance.new("UIGradient")
     HeaderGradient.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(225, 235, 229)),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(166, 185, 174)),
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(198, 182, 196)),
     })
     HeaderGradient.Rotation = 0
     HeaderGradient.Parent = Header
+    do
+        local accent = Instance.new("Frame")
+        accent.Name = "HeaderAccent"
+        accent.Size = UDim2.new(1,0,0,2)
+        accent.Position = UDim2.new(0,0,1,-2)
+        accent.BackgroundColor3 = C.PinkLight
+        accent.BackgroundTransparency = 0.70
+        accent.BorderSizePixel = 0
+        accent.Parent = Header
+    end
 
     local Title = Instance.new("TextLabel")
     Title.BackgroundTransparency = 1
     Title.Position = UDim2.fromOffset(14, 5)
     Title.Size = UDim2.new(1, -102, 0, 26)
-    Title.Font = Enum.Font.GothamBold
-    Title.Text = "CHARLINN  /  BELLA"
+    Title.Font = Enum.Font.GothamBlack
+    Title.Text = "CHARLINN E BELLA"
     Title.TextColor3 = C.PinkLight
-    Title.TextSize = 19
+    Title.TextSize = 22
+    Title.TextStrokeColor3 = C.PinkLight
+    Title.TextStrokeTransparency = 0.65
     Title.TextXAlignment = Enum.TextXAlignment.Left
     Title.Parent = Header
 
@@ -244,7 +420,7 @@ end
     Subtitle.Position = UDim2.fromOffset(15, 30)
     Subtitle.Size = UDim2.new(1, -105, 0, 18)
     Subtitle.Font = Enum.Font.GothamBold
-    Subtitle.Text = "PAINEL TÁTICO  /  V17"
+    Subtitle.Text = "NEON EDITION  /  V31"
     Subtitle.TextColor3 = C.Muted
     Subtitle.TextSize = 11
     Subtitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -327,7 +503,7 @@ end
 local TabBar = Instance.new("ScrollingFrame")
 TabBar.Name = "TabBar"
 TabBar.Position = UDim2.fromOffset(11, 69)
-TabBar.Size = UDim2.new(0, 112, 1, -80)
+TabBar.Size = UDim2.new(0, 54, 1, -80)
 TabBar.BackgroundColor3 = C.Panel
 TabBar.BorderSizePixel = 0
 TabBar.ScrollBarThickness = 3
@@ -339,7 +515,7 @@ TabBar.ElasticBehavior = Enum.ElasticBehavior.WhenScrollable
 TabBar.Active = true
 TabBar.Parent = Main
 
-Instance.new("UICorner", TabBar).CornerRadius = UDim.new(0, 4)
+Instance.new("UICorner", TabBar).CornerRadius = UDim.new(0, 8)
 
 local TabPadding = Instance.new("UIPadding")
 TabPadding.PaddingLeft = UDim.new(0, 5)
@@ -366,27 +542,42 @@ local function MakeTab(text, x)
     b.Name = "Tab_" .. TabCount
     b.Size = UDim2.new(1, -2, 0, 38)
     b.BackgroundColor3 = C.Panel2
+    b.BackgroundTransparency = 0.55
     b.BorderSizePixel = 0
     b.Text = text
+    b.TextXAlignment = Enum.TextXAlignment.Left
+    local inset = Instance.new("UIPadding")
+    inset.PaddingLeft = UDim.new(0,12)
+    inset.Parent = b
     b.TextColor3 = C.Muted
-    b.TextSize = 12
+    b.TextStrokeColor3 = C.PinkLight
+    b.TextStrokeTransparency = 1
+    b.TextSize = 24
     b.Font = Enum.Font.GothamBold
     b.LayoutOrder = TabCount
     b.AutoButtonColor = true
     b.Parent = TabBar
 
-    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 3)
-
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
+    local line = Instance.new("Frame")
+    line.Name = "ActiveLine"
+    line.Position = UDim2.new(0,1,0.18,0)
+    line.Size = UDim2.new(0,3,0.64,0)
+    line.BackgroundColor3 = C.PinkLight
+    line.BorderSizePixel = 0
+    line.Visible = false
+    line.Parent = b
+    Instance.new("UICorner",line).CornerRadius = UDim.new(1,0)
     return b
 end
 
-local HSTab = MakeTab("MIRA")
-local ESPTab = MakeTab("ESP")
-local UtilsTab = MakeTab("MOVIMENTO")
-local TeleportTab = MakeTab("TELEPORTE")
-local FarmTab = MakeTab("FARM")
-local KillTab = MakeTab("COMBATE")
-HubUI.ConfigTab = MakeTab("CONFIG")
+local HSTab = MakeTab("🎯")
+local ESPTab = MakeTab("👁")
+local UtilsTab = MakeTab("🕊")
+HubUI.FarmTab = MakeTab("🌾")
+HubUI.KillTab = MakeTab("⚔")
+HubUI.TPTab = MakeTab("📍")
+HubUI.ConfigTab = MakeTab("⚙")
 
 --==============================================================
 -- ROLAGEM HORIZONTAL PELO MOUSE
@@ -423,8 +614,8 @@ UIS.InputChanged:Connect(function(input)
 end)
     local Pages = Instance.new("Frame")
     Pages.Name = "Pages"
-   Pages.Position = UDim2.fromOffset(130, 69)
-Pages.Size = UDim2.new(1, -141, 1, -80)
+   Pages.Position = UDim2.fromOffset(77, 69)
+Pages.Size = UDim2.new(1, -88, 1, -80)
     Pages.BackgroundTransparency = 1
     Pages.Parent = Main
 
@@ -463,26 +654,22 @@ Pages.Size = UDim2.new(1, -141, 1, -80)
         return page
     end
 
-    local KillPage = MakePage("KillPage")
-    local FarmPage = MakePage("FarmPage")
-    local TeleportPage = MakePage("TeleportPage")
     local UtilsPage = MakePage("UtilsPage")
     local ESPPage = MakePage("ESPPage")
     local HSPage = MakePage("HSPage")
+    HubUI.FarmPage = MakePage("FarmPage")
+    HubUI.KillPage = MakePage("KillPage")
+    HubUI.TPPage = MakePage("TPFlightPage")
     HubUI.ConfigPage = MakePage("ConfigPage")
     UtilsPage.Visible = false
-    TeleportPage.Visible = false
-
-    KillPage.Visible = true
-    FarmPage.Visible = false
 
     HubUI.Categories = {
         hs = {Tab = HSTab, Page = HSPage},
         esp = {Tab = ESPTab, Page = ESPPage},
         utils = {Tab = UtilsTab, Page = UtilsPage},
-        teleport = {Tab = TeleportTab, Page = TeleportPage},
-        farm = {Tab = FarmTab, Page = FarmPage},
-        kill = {Tab = KillTab, Page = KillPage},
+        farm = {Tab = HubUI.FarmTab, Page = HubUI.FarmPage},
+        kill = {Tab = HubUI.KillTab, Page = HubUI.KillPage},
+        tp = {Tab = HubUI.TPTab, Page = HubUI.TPPage},
         config = {Tab = HubUI.ConfigTab, Page = HubUI.ConfigPage}
     }
     local CurrentPage = "hs"
@@ -493,7 +680,11 @@ Pages.Size = UDim2.new(1, -141, 1, -80)
             local active = key == which
             category.Page.Visible = active
             category.Tab.BackgroundColor3 = active and C.Pink or C.Panel2
-            category.Tab.TextColor3 = active and C.White or C.Muted
+            category.Tab.TextColor3 = active and C.PinkLight or C.Muted
+            category.Tab.BackgroundTransparency = active and 0.12 or 0.55
+            category.Tab.TextStrokeTransparency = active and 0.72 or 1
+            local line = category.Tab:FindFirstChild("ActiveLine")
+            if line then line.Visible = active end
         end
     end
 
@@ -531,7 +722,12 @@ Pages.Size = UDim2.new(1, -141, 1, -80)
         frame.ClipsDescendants = false
         frame.Parent = parent
 
-        Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 4)
+        Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 8)
+        local border = Instance.new("UIStroke")
+        border.Color = C.PinkLight
+        border.Transparency = 0.78
+        border.Thickness = 1
+        border.Parent = frame
 
         local pad = Instance.new("UIPadding")
         pad.PaddingTop = UDim.new(0, 9)
@@ -548,7 +744,9 @@ Pages.Size = UDim2.new(1, -141, 1, -80)
         local titleLabel = Label(frame, title, 22)
         titleLabel.LayoutOrder = 1
         titleLabel.TextColor3 = C.PinkLight
-        titleLabel.TextSize = 13
+        titleLabel.TextSize = 15
+        titleLabel.TextStrokeColor3 = C.PinkLight
+        titleLabel.TextStrokeTransparency = 0.76
 
         local desc = Label(frame, description, 30)
         desc.LayoutOrder = 2
@@ -570,28 +768,38 @@ Pages.Size = UDim2.new(1, -141, 1, -80)
         b.Text = ({
             ["ALIADOS: LIGAR / DESLIGAR"] = "Alternar ESP de aliados",
             ["INIMIGOS: LIGAR / DESLIGAR"] = "Alternar ESP de inimigos",
-            ["ATUALIZAR ESP"] = "Atualizar marcações",
-            ["➤ TELEPORTAR AO JOGADOR"] = "Teleportar ao selecionado"
+            ["ATUALIZAR ESP"] = "Atualizar marcações"
         })[text] or text
-        b.TextColor3 = C.White
+        b.TextColor3 = C.PinkSoft
+        b.TextStrokeColor3 = C.PinkLight
+        b.TextStrokeTransparency = 0.91
+        b.TextWrapped = true
+        b.TextXAlignment = Enum.TextXAlignment.Left
         b.TextSize = 12
-        b.Font = Enum.Font.GothamBold
+        b.Font = Enum.Font.GothamMedium
         b.Parent = parent
 
-        Instance.new("UICorner", b).CornerRadius = UDim.new(0, 3)
+        Instance.new("UICorner", b).CornerRadius = UDim.new(0, 6)
 
         local stroke = Instance.new("UIStroke")
         stroke.Color = C.PinkLight
         stroke.Thickness = 1
-        stroke.Transparency = 0.6
+        stroke.Transparency = 0.84
+        stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
         stroke.Parent = b
-
+        local insets = Instance.new("UIPadding")
+        insets.PaddingLeft = UDim.new(0,10)
+        insets.PaddingRight = UDim.new(0,10)
+        insets.Parent = b
         local function formatState()
             local upper = string.upper(b.Text)
-            if string.find(upper, "OFF", 1, true) or string.find(upper, "DESATIVADO", 1, true) then
-                b.BackgroundColor3 = C.Panel
-            elseif string.find(upper, " ON", 1, true) or string.find(upper, "[ON]", 1, true) or string.find(upper, "ATIVADO", 1, true) then
-                b.BackgroundColor3 = C.Pink
+            local off = string.find(upper,"OFF",1,true) or string.find(upper,"DESATIVADO",1,true)
+            local on = not off and (string.find(upper," ON",1,true) or string.find(upper,"[ON]",1,true) or string.find(upper,"ATIVADO",1,true))
+            if off or on then
+                b.BackgroundColor3 = on and C.Pink or C.Panel
+                b.TextColor3 = on and C.PinkLight or C.PinkSoft
+                b.TextStrokeTransparency = on and 0.78 or 0.94
+                stroke.Transparency = on and 0.55 or 0.84
             end
         end
         b:GetPropertyChangedSignal("Text"):Connect(formatState)
@@ -652,7 +860,7 @@ Pages.Size = UDim2.new(1, -141, 1, -80)
 --==============================================================
 -- NOVA ABA | CHARLINN PINK HS FPS
 -- NPC + PLAYERS | MOBILE + PC
--- FOV DESLIZANTE | SOMENTE CABEÇA | HS ON/OFF
+-- FOV DESLIZANTE | CABEÇA OU PEITO | HS ON/OFF
 --==============================================================
 
 local HSSection = Section(
@@ -714,11 +922,19 @@ FOVStroke.Transparency = 0
 FOVStroke.Parent = FOVCircle
 
 --==============================================================
--- MIRA EXCLUSIVA NA CABEÇA
+-- PONTO DA MIRA CONFIGURÁVEL
 --==============================================================
 
-local HeadOnlyLabel = Label(HSSection, "Ponto da mira: cabeça", 20)
-HeadOnlyLabel.TextColor3 = C.PinkSoft
+HubUI.AimPart = "Head"
+function HubUI.refreshAimPart()
+    HubUI.AimPartButton.Text = "Ponto da mira: "..(HubUI.AimPart=="Head" and "Cabeça" or "Peito")
+end
+HubUI.AimPartButton = Button(HSSection,"Ponto da mira: Cabeça",function()
+    HubUI.AimPart = HubUI.AimPart=="Head" and "Chest" or "Head"
+    if HSConnection then HSConnection.Target=nil end
+    HubUI.refreshAimPart()
+end)
+HubUI.refreshAimPart()
 
 --==============================================================
 -- TAMANHO DO FOV
@@ -943,6 +1159,85 @@ end)
 HSButton.Text = "Assistência de mira  [OFF]"
 HSButton.BackgroundColor3 = C.Panel
 
+-- Bind configurável: alterna o mesmo botão da assistência de mira.
+-- Sem bind por padrão, preservando o funcionamento por toque no mobile.
+HSTargetMode.BindKind = nil
+HSTargetMode.BindName = nil
+HSTargetMode.BindWaiting = false
+
+function HSTargetMode.refreshBind()
+    local aliases = {MouseButton2 = "Mouse direito", MouseButton3 = "Mouse central"}
+    local name = HSTargetMode.BindName
+    HSTargetMode.BindButton.Text = HSTargetMode.BindWaiting
+        and "Pressione a tecla (ESC cancela)"
+        or "Bind da mira: " .. (name and (aliases[name] or name) or "Nenhum")
+    HSTargetMode.BindButton.BackgroundColor3 = HSTargetMode.BindWaiting and C.Pink or C.Panel
+end
+
+function HSTargetMode.setBind(kind, name)
+    if kind == "KeyCode" and type(name) == "string" then
+        local ok, key = pcall(function() return Enum.KeyCode[name] end)
+        if not ok or not key or key == Enum.KeyCode.Unknown or key == Enum.KeyCode.Escape or key == Enum.KeyCode.F8 then
+            kind, name = nil, nil
+        end
+    elseif kind ~= "Mouse" or (name ~= "MouseButton2" and name ~= "MouseButton3") then
+        kind, name = nil, nil
+    end
+    HSTargetMode.BindKind = kind
+    HSTargetMode.BindName = name
+    HSTargetMode.BindWaiting = false
+    HSTargetMode.refreshBind()
+end
+
+HSTargetMode.BindRow = Instance.new("Frame")
+HSTargetMode.BindRow.Name = "BindRow"
+HSTargetMode.BindRow.Size = UDim2.new(1,0,0,42)
+HSTargetMode.BindRow.BackgroundTransparency = 1
+HSTargetMode.BindRow.Parent = HSSection
+HSTargetMode.BindButton = Button(HSTargetMode.BindRow, "Bind da mira: Nenhum", function()
+    HSTargetMode.BindWaiting = not HSTargetMode.BindWaiting
+    HSTargetMode.refreshBind()
+end)
+HSTargetMode.BindButton.Size = UDim2.new(0.72,-4,1,0)
+HSTargetMode.BindButton.TextWrapped = true
+HSTargetMode.BindButton.TextXAlignment = Enum.TextXAlignment.Center
+HSTargetMode.BindButton.TextSize = 12
+HSTargetMode.BindButton:FindFirstChildOfClass("UIStroke").Transparency = 0.35
+HSTargetMode.ClearBindButton = Button(HSTargetMode.BindRow, "Limpar", function()
+    HSTargetMode.setBind(nil, nil)
+end)
+HSTargetMode.ClearBindButton.Size = UDim2.new(0.28,-4,1,0)
+HSTargetMode.ClearBindButton.Position = UDim2.new(0.72,4,0,0)
+HSTargetMode.ClearBindButton.TextColor3 = C.Muted
+HSTargetMode.ClearBindButton.TextXAlignment = Enum.TextXAlignment.Center
+
+HSTargetMode.BindConnection = UIS.InputBegan:Connect(function(input, gameProcessed)
+    if not Gui.Parent or UIS:GetFocusedTextBox() or input.KeyCode==Enum.KeyCode.F8 then return end
+    local kind, name
+    if input.KeyCode ~= Enum.KeyCode.Unknown then
+        kind, name = "KeyCode", input.KeyCode.Name
+    elseif input.UserInputType == Enum.UserInputType.MouseButton2
+        or input.UserInputType == Enum.UserInputType.MouseButton3 then
+        kind, name = "Mouse", input.UserInputType.Name
+    end
+    if HSTargetMode.BindWaiting then
+        if input.KeyCode == Enum.KeyCode.Escape then
+            HSTargetMode.BindWaiting = false
+            HSTargetMode.refreshBind()
+        elseif kind then
+            HSTargetMode.setBind(kind, name)
+            if AutoSave then AutoSave.save() end
+        end
+        return
+    end
+    if gameProcessed or not kind then return end
+    if kind == HSTargetMode.BindKind and name == HSTargetMode.BindName then
+        RestoreActions["♡ HS: OFF"]()
+        HSTargetMode.clearLock()
+        if AutoSave then AutoSave.save() end
+    end
+end)
+
 --==============================================================
 -- FORÇA DA MIRA | CONTROLE DESLIZANTE 0.3 ATÉ 10
 --==============================================================
@@ -1107,31 +1402,31 @@ end)
 UpdateSmoothness(HSAimSmoothness)
 
 --==============================================================
--- IDENTIFICAR SOMENTE A CABEÇA
+-- IDENTIFICAR CABEÇA OU PEITO
 --==============================================================
 
-local function GetHSAimPart(Character)
-    if not Character then
-        return nil
+local function GetHSAimPart(Character, mode)
+    if not Character then return nil end
+    mode=mode or HubUI.AimPart
+    local names=mode=="Chest" and {"UpperTorso","Torso","Chest"} or {"Head","head"}
+    for _,name in ipairs(names) do
+        local part=Character:FindFirstChild(name)
+        if part and part:IsA("BasePart") then return part end
     end
-
-    local Head = Character:FindFirstChild("Head") or Character:FindFirstChild("head")
-    if Head and Head:IsA("BasePart") then
-        return Head
-    end
-    -- Suporta NPCs com a parte da cabeça em um submodelo.
-    for _, part in ipairs(Character:GetDescendants()) do
-        if part:IsA("BasePart") and string.lower(part.Name) == "head" then
-            local owner = part.Parent
-            while owner and owner ~= Character do
-                if owner:IsA("Model") and owner:FindFirstChildOfClass("Humanoid") then break end
-                owner = owner.Parent
+    for _,part in ipairs(Character:GetDescendants()) do
+        if part:IsA("BasePart") then
+            local match=false
+            for _,name in ipairs(names) do if part.Name:lower()==name:lower() then match=true; break end end
+            if match then
+                local owner=part.Parent
+                while owner and owner~=Character do
+                    if owner:IsA("Model") and owner:FindFirstChildOfClass("Humanoid") then break end
+                    owner=owner.Parent
+                end
+                if owner==Character then return part end
             end
-            if owner == Character then return part end
         end
     end
-
-    -- Sem cabeça válida: ignora o alvo, sem fallback para o corpo.
     return nil
 end
 
@@ -1364,7 +1659,7 @@ RunService:BindToRenderStep(HSConnection.Name, Enum.RenderPriority.Last.Value, f
     local statusText = "Mira: ativada\n"
     if Target and AimPart then
         local targetPlayer = Players:GetPlayerFromCharacter(Target)
-        statusText = statusText .. (targetPlayer and "PLAYER: " or "NPC: ") .. Target.Name .. " | CABEÇA"
+        statusText = statusText .. (targetPlayer and "PLAYER: " or "NPC: ") .. Target.Name .. (HubUI.AimPart=="Head" and " | CABEÇA" or " | PEITO")
     else
         statusText = statusText .. "Nenhum alvo válido no FOV"
         if HSTargetMode.FriendCheck then
@@ -1412,6 +1707,11 @@ end)
 local function StopHS()
     HSEnabled = false
     HSDragging = false
+    HSTargetMode.BindWaiting = false
+    if HSTargetMode.BindConnection then
+        HSTargetMode.BindConnection:Disconnect()
+        HSTargetMode.BindConnection = nil
+    end
 
     if HSConnection then
         RunService:UnbindFromRenderStep(HSConnection.Name)
@@ -1446,15 +1746,13 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
     local ESPSection = Section(
         ESPPage,
         "🎯 CHARLINN | ESP FPS",
-        "Marque aliados, inimigos e NPCs de todo o mapa."
+        "Marca todos os outros jogadores, sem NPCs."
     )
 
     ESPSection.AutomaticSize = Enum.AutomaticSize.Y
     ESPSection.Size = UDim2.new(1, -2, 0, 0)
 
-    local ESPTeamEnabled = true
-    local ESPEnemyEnabled = true
-    local NPCESP = {Enabled = true, ShowDistance = false, Color = Color3.fromRGB(255, 210, 65), elapsed = 0}
+    local ESPVisual = {Enabled = true, ShowDistance = false, Highlight = true, Box = false, Line = false, Skeleton = false, Health = false, elapsed = 0, renderElapsed = 0, PaletteMode = "allies", VisualButtons = {}}
 
     local TeamColor = Color3.fromRGB(70, 170, 255)
     local EnemyColor = Color3.fromRGB(255, 65, 65)
@@ -1466,21 +1764,22 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
     local ESPConnection = nil
 
     local AvailableColors = {
-        {Name = "VERMELHO", Color = Color3.fromRGB(255, 50, 50)},
-        {Name = "AZUL", Color = Color3.fromRGB(50, 130, 255)},
-        {Name = "VERDE", Color = Color3.fromRGB(50, 255, 100)},
-        {Name = "AMARELO", Color = Color3.fromRGB(255, 230, 40)},
-        {Name = "ROXO", Color = Color3.fromRGB(180, 70, 255)},
-        {Name = "ROSA", Color = Color3.fromRGB(255, 0, 128)},
-        {Name = "CIANO", Color = Color3.fromRGB(0, 255, 255)},
-        {Name = "BRANCO", Color = Color3.fromRGB(255, 255, 255)},
-        {Name = "LARANJA", Color = Color3.fromRGB(255, 140, 30)}
+        {Name = "Vermelho", Color = Color3.fromRGB(255, 65, 65)},
+        {Name = "Azul", Color = Color3.fromRGB(70, 170, 255)},
+        {Name = "Verde", Color = Color3.fromRGB(50, 255, 100)},
+        {Name = "Amarelo", Color = Color3.fromRGB(255, 210, 65)},
+        {Name = "Violeta", Color = Color3.fromRGB(180, 70, 255)},
+        {Name = "Rosa", Color = Color3.fromRGB(255, 0, 128)},
+        {Name = "Ciano", Color = Color3.fromRGB(0, 255, 255)},
+        {Name = "Branco", Color = Color3.fromRGB(255, 255, 255)},
+        {Name = "Laranja", Color = Color3.fromRGB(255, 140, 30)},
+        {Name = "Cinza", Color = Color3.fromRGB(130, 150, 165)}
     }
 
     local ESPStatus = Label(
         ESPSection,
-        "ESP: ATIVADO\nALIADOS: ATIVADOS\nINIMIGOS: ATIVADOS\nNPCs: ATIVADOS",
-        95
+        "ESP: ATIVADO\nJOGADORES MARCADOS: 0",
+        45
     )
 
     ESPStatus.TextColor3 = C.PinkSoft
@@ -1506,18 +1805,17 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
                 data.Billboard:Destroy()
             end
 
+            if data.Overlay then data.Overlay.Root:Destroy() end
             ESPObjects[target] = nil
         end
     end
 
     local function CreateESP(target)
-        if target == Player then
+        if not ESPVisual.Enabled or target==Player or not target:IsA("Player") then
             RemoveESP(target)
             return
         end
-
-        local isNPC = target:IsA("Model")
-        local character = isNPC and target or target.Character
+        local character=target.Character
 
         if not character or character == Player.Character or not character:IsDescendantOf(workspace) then
             RemoveESP(target)
@@ -1525,37 +1823,15 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
         end
 
         local humanoid = character:FindFirstChildOfClass("Humanoid")
-        local head = GetHSAimPart(character)
+        local head = GetHSAimPart(character,"Head")
 
         if not humanoid or humanoid.Health <= 0 or not head then
             RemoveESP(target)
             return
         end
 
-        local color = PlayerColors[target]
-        local displayName = isNPC and ("[NPC] " .. (humanoid.DisplayName ~= "" and humanoid.DisplayName or character.Name)) or target.DisplayName
-        if isNPC then
-            if not NPCESP.Enabled then RemoveESP(target); return end
-            color = NPCESP.Color
-        end
-
-        if not color then
-            if IsSameTeam(target) then
-                if not ESPTeamEnabled then
-                    RemoveESP(target)
-                    return
-                end
-
-                color = TeamColor
-            else
-                if not ESPEnemyEnabled then
-                    RemoveESP(target)
-                    return
-                end
-
-                color = EnemyColor
-            end
-        end
+        local color=PlayerColors[target] or (IsSameTeam(target) and TeamColor or EnemyColor)
+        local displayName=target.DisplayName
 
         local data = ESPObjects[target]
 
@@ -1600,12 +1876,15 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
             ESPObjects[target] = data
         end
 
+        data.Color = color
+        data.Humanoid = humanoid
+        data.Highlight.Enabled = ESPVisual.Highlight
         data.Highlight.FillColor = color
         data.Highlight.OutlineColor = color
         data.NameLabel.TextColor3 = color
         -- Mede a distância em studs do personagem local até o alvo.
         local distanceText = displayName
-        local showDistance = NPCESP.ShowDistance
+        local showDistance = ESPVisual.ShowDistance
         if showDistance then
             local localRoot = GetRoot()
             local targetRoot = character:FindFirstChild("HumanoidRootPart")
@@ -1629,63 +1908,184 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
                 CreateESP(target)
             end
         end
-        if NPCESP.Enabled then
-            for humanoid in pairs(HSNPCs) do
-                local model = humanoid.Parent
-                if model and model:IsA("Model") and model:IsDescendantOf(workspace)
-                    and model ~= Player.Character and not seen[model]
-                    and not Players:GetPlayerFromCharacter(model) and humanoid.Health > 0 then
-                    seen[model] = true
-                    CreateESP(model)
-                end
-            end
-        end
         for target in pairs(ESPObjects) do
             if not seen[target] then RemoveESP(target) end
         end
     end
 
-    local function UpdateESPStatus()
-        local playerCount, npcCount = 0, 0
-        for target in pairs(ESPObjects) do
-            if target:IsA("Model") then npcCount = npcCount + 1 else playerCount = playerCount + 1 end
+    -- Componentes 2D do ESP, projetados na câmera e reutilizados por alvo.
+    function ESPVisual.makeFrame(parent, name)
+        local f = Instance.new("Frame")
+        f.Name = name
+        f.BorderSizePixel = 0
+        f.BackgroundTransparency = 0
+        f.Visible = false
+        f.Active = false
+        f.Parent = parent
+        return f
+    end
+    function ESPVisual.getScreen()
+        if ESPVisual.Screen and ESPVisual.Screen.Parent then return ESPVisual.Screen end
+        local screen = Instance.new("ScreenGui")
+        screen.Name = "CHARLINN_ESP_OVERLAY"
+        screen.IgnoreGuiInset = true
+        screen.ResetOnSpawn = false
+        screen.DisplayOrder = 998
+        screen.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+        local ok = pcall(function() screen.Parent = Gui.Parent end)
+        if not ok then screen.Parent = PlayerGui end
+        ESPVisual.Screen = screen
+        return screen
+    end
+    function ESPVisual.ensure(data)
+        if data.Overlay then return data.Overlay end
+        local root = ESPVisual.makeFrame(ESPVisual.getScreen(), "Target")
+        root.Size = UDim2.fromScale(1,1)
+        root.BackgroundTransparency = 1
+        local box = ESPVisual.makeFrame(root, "Box")
+        box.BackgroundTransparency = 1
+        local outline = Instance.new("UIStroke")
+        outline.Thickness = 1.5
+        outline.Parent = box
+        local line = ESPVisual.makeFrame(root, "Line")
+        local health = ESPVisual.makeFrame(root, "HealthBackground")
+        health.BackgroundColor3 = Color3.fromRGB(18,22,20)
+        local fill = ESPVisual.makeFrame(health, "HealthFill")
+        fill.AnchorPoint = Vector2.new(0,1)
+        fill.Position = UDim2.fromScale(0,1)
+        fill.Visible = true
+        local hp = Instance.new("TextLabel")
+        hp.Name = "HealthValue"
+        hp.Size = UDim2.fromOffset(42,14)
+        hp.Position = UDim2.new(0,-42,0,0)
+        hp.BackgroundTransparency = 1
+        hp.TextSize = 10
+        hp.Font = Enum.Font.GothamBold
+        hp.TextColor3 = Color3.new(1,1,1)
+        hp.TextStrokeTransparency = 0.2
+        hp.Parent = health
+        data.Overlay = {Root=root,Box=box,Outline=outline,Line=line,Health=health,Fill=fill,HP=hp,Limbs={}}
+        return data.Overlay
+    end
+    function ESPVisual.segment(frame, a, b, color, thickness)
+        local delta = b-a
+        local length = delta.Magnitude
+        if length < 0.01 then frame.Visible = false; return end
+        frame.AnchorPoint = Vector2.new(0.5,0.5)
+        frame.Position = UDim2.fromOffset((a.X+b.X)/2,(a.Y+b.Y)/2)
+        frame.Size = UDim2.fromOffset(length,thickness)
+        frame.Rotation = math.deg(math.atan2(delta.Y,delta.X))
+        frame.BackgroundColor3 = color
+        frame.Visible = true
+    end
+    function ESPVisual.bounds(camera, character)
+        local cf,size = character:GetBoundingBox()
+        local loX,loY,hiX,hiY = math.huge,math.huge,-math.huge,-math.huge
+        local half = size*0.5
+        for x=-1,1,2 do
+            for y=-1,1,2 do
+                for z=-1,1,2 do
+                    local p = camera:WorldToViewportPoint(cf:PointToWorldSpace(Vector3.new(half.X*x,half.Y*y,half.Z*z)))
+                    if p.Z <= 0.05 then return nil end
+                    loX,loY = math.min(loX,p.X),math.min(loY,p.Y)
+                    hiX,hiY = math.max(hiX,p.X),math.max(hiY,p.Y)
+                end
+            end
         end
-        ESPStatus.Text =
-            "ALIADOS: " .. (ESPTeamEnabled and "ON" or "OFF")
-            .. "\nINIMIGOS: " .. (ESPEnemyEnabled and "ON" or "OFF")
-            .. "\nNPCs: " .. (NPCESP.Enabled and "ON" or "OFF")
-            .. "\nJOGADORES MARCADOS: " .. tostring(playerCount)
-            .. "\nNPCs MARCADOS: " .. tostring(npcCount)
-        if NPCESP.Button then
-            NPCESP.Button.Text = NPCESP.Enabled and "♥ ESP NPC: ON" or "♡ ESP NPC: OFF"
-            NPCESP.Button.BackgroundColor3 = NPCESP.Enabled and C.Pink or C.Panel
-        end
-        if NPCESP.DistanceButton then
-            NPCESP.DistanceButton.Text = NPCESP.ShowDistance and "♥ MOSTRAR DISTÂNCIA: ON" or "♡ MOSTRAR DISTÂNCIA: OFF"
-            NPCESP.DistanceButton.BackgroundColor3 = NPCESP.ShowDistance and C.Pink or C.Panel
+        local viewport = camera.ViewportSize
+        if hiX<0 or hiY<0 or loX>viewport.X or loY>viewport.Y then return nil end
+        loX,hiX = math.clamp(loX,-viewport.X,2*viewport.X),math.clamp(hiX,-viewport.X,2*viewport.X)
+        loY,hiY = math.clamp(loY,-viewport.Y,2*viewport.Y),math.clamp(hiY,-viewport.Y,2*viewport.Y)
+        return loX,loY,math.max(2,hiX-loX),math.max(2,hiY-loY)
+    end
+    ESPVisual.R15 = {
+        {"Head","UpperTorso"},{"UpperTorso","LowerTorso"},
+        {"UpperTorso","LeftUpperArm"},{"LeftUpperArm","LeftLowerArm"},{"LeftLowerArm","LeftHand"},
+        {"UpperTorso","RightUpperArm"},{"RightUpperArm","RightLowerArm"},{"RightLowerArm","RightHand"},
+        {"LowerTorso","LeftUpperLeg"},{"LeftUpperLeg","LeftLowerLeg"},{"LeftLowerLeg","LeftFoot"},
+        {"LowerTorso","RightUpperLeg"},{"RightUpperLeg","RightLowerLeg"},{"RightLowerLeg","RightFoot"}
+    }
+    ESPVisual.R6 = {{"Head","Torso"},{"Torso","Left Arm"},{"Torso","Right Arm"},{"Torso","Left Leg"},{"Torso","Right Leg"}}
+    function ESPVisual.render()
+        local camera = workspace.CurrentCamera
+        if not camera then return end
+        local enabled = ESPVisual.Box or ESPVisual.Line or ESPVisual.Skeleton or ESPVisual.Health
+        for _,data in pairs(ESPObjects) do
+            if not enabled or not data.Character.Parent or not data.Humanoid or data.Humanoid.Health<=0 then
+                if data.Overlay then data.Overlay.Root.Visible = false end
+            else
+                local x,y,w,h = ESPVisual.bounds(camera,data.Character)
+                if not x then
+                    if data.Overlay then data.Overlay.Root.Visible = false end
+                else
+                    local overlay = ESPVisual.ensure(data)
+                    overlay.Root.Visible = true
+                    local color = data.Color or C.White
+                    overlay.Box.Position = UDim2.fromOffset(x,y)
+                    overlay.Box.Size = UDim2.fromOffset(w,h)
+                    overlay.Outline.Color = color
+                    overlay.Box.Visible = ESPVisual.Box
+                    if ESPVisual.Line then
+                        ESPVisual.segment(overlay.Line,Vector2.new(camera.ViewportSize.X/2,camera.ViewportSize.Y-2),Vector2.new(x+w/2,y+h),color,1.5)
+                    else overlay.Line.Visible = false end
+                    overlay.Health.Visible = ESPVisual.Health
+                    if ESPVisual.Health then
+                        local max = data.Humanoid.MaxHealth
+                        local ratio = max>0 and math.clamp(data.Humanoid.Health/max,0,1) or 0
+                        overlay.Health.Position = UDim2.fromOffset(x-7,y)
+                        overlay.Health.Size = UDim2.fromOffset(4,h)
+                        overlay.Fill.Size = UDim2.fromScale(1,ratio)
+                        overlay.Fill.BackgroundColor3 = Color3.fromRGB(245,65,65):Lerp(Color3.fromRGB(70,230,115),ratio)
+                        overlay.HP.Text = tostring(math.ceil(ratio*100)) .. "%"
+                    end
+                    for _, limb in pairs(overlay.Limbs) do limb.Visible = false end
+                    if ESPVisual.Skeleton then
+                        local links = data.Character:FindFirstChild("UpperTorso") and ESPVisual.R15 or ESPVisual.R6
+                        for i,pair in ipairs(links) do
+                            local a,b = data.Character:FindFirstChild(pair[1]),data.Character:FindFirstChild(pair[2])
+                            if a and b and a:IsA("BasePart") and b:IsA("BasePart") then
+                                local sa = camera:WorldToViewportPoint(a.Position)
+                                local sb = camera:WorldToViewportPoint(b.Position)
+                                if sa.Z>0.05 and sb.Z>0.05 then
+                                    local limb = overlay.Limbs[i]
+                                    if not limb then limb = ESPVisual.makeFrame(overlay.Root,"Bone"..i); overlay.Limbs[i]=limb end
+                                    ESPVisual.segment(limb,Vector2.new(sa.X,sa.Y),Vector2.new(sb.X,sb.Y),color,1.5)
+                                end
+                            end
+                        end
+                    end
+                end
+            end
         end
     end
 
-    NPCESP.DistanceButton = Button(ESPSection, "♡ MOSTRAR DISTÂNCIA: OFF", function()
-        NPCESP.ShowDistance = not NPCESP.ShowDistance
+    local function UpdateESPStatus()
+        local playerCount=0
+        for target in pairs(ESPObjects) do if target:IsA("Player") then playerCount=playerCount+1 end end
+        ESPStatus.Text="ESP: "..(ESPVisual.Enabled and "ON" or "OFF").."\nJOGADORES MARCADOS: "..playerCount
+        if ESPVisual.Button then
+            ESPVisual.Button.Text=ESPVisual.Enabled and "ESP geral [ON]" or "ESP geral [OFF]"
+            ESPVisual.Button.BackgroundColor3=ESPVisual.Enabled and C.Pink or C.Panel
+        end
+        if ESPVisual.DistanceButton then
+            ESPVisual.DistanceButton.Text = ESPVisual.ShowDistance and "Distância [ON]" or "Distância [OFF]"
+            ESPVisual.DistanceButton.BackgroundColor3 = ESPVisual.ShowDistance and C.Pink or C.Panel
+        end
+        if ESPVisual.updatePreview then ESPVisual.updatePreview() end
+        for key,item in pairs(ESPVisual.VisualButtons) do
+            item.Button.Text = item.Label .. (ESPVisual[key] and "  [ON]" or "  [OFF]")
+            item.Button.BackgroundColor3 = ESPVisual[key] and C.Pink or C.Panel
+        end
+    end
+
+    ESPVisual.DistanceButton = Button(ESPSection, "♡ MOSTRAR DISTÂNCIA: OFF", function()
+        ESPVisual.ShowDistance = not ESPVisual.ShowDistance
         UpdateESP()
         UpdateESPStatus()
     end)
 
-    NPCESP.Button = Button(ESPSection, "♥ ESP NPC: ON", function()
-        NPCESP.Enabled = not NPCESP.Enabled
-        UpdateESP()
-        UpdateESPStatus()
-    end)
-
-    Button(ESPSection, "ALIADOS: LIGAR / DESLIGAR", function()
-        ESPTeamEnabled = not ESPTeamEnabled
-        UpdateESP()
-        UpdateESPStatus()
-    end)
-
-    Button(ESPSection, "INIMIGOS: LIGAR / DESLIGAR", function()
-        ESPEnemyEnabled = not ESPEnemyEnabled
+    ESPVisual.Button = Button(ESPSection, "ESP geral [ON]", function()
+        ESPVisual.Enabled = not ESPVisual.Enabled
         UpdateESP()
         UpdateESPStatus()
     end)
@@ -1695,51 +2095,224 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
         UpdateESPStatus()
     end)
 
-    Label(ESPSection, "CORES DOS ALIADOS", 25)
-
-    for _, colorData in ipairs({
-        {Name = "AZUL", Color = Color3.fromRGB(70, 170, 255)},
-        {Name = "VERDE", Color = Color3.fromRGB(50, 255, 100)},
-        {Name = "AMARELO", Color = Color3.fromRGB(255, 230, 40)},
-        {Name = "ROXO", Color = Color3.fromRGB(180, 70, 255)}
+    HubUI.ESPVisual = Section(ESPPage, "Elementos visuais", "Ative as marcações que deseja exibir.")
+    HubUI.ESPVisual.LayoutOrder = 1
+    for _, info in ipairs({
+        {"Highlight","Contorno / Highlight"},{"Box","Box"},{"Line","Line"},{"Skeleton","Skeleton"},{"Health","Health"}
     }) do
-        Button(ESPSection, "ALIADOS: " .. colorData.Name, function()
-            TeamColor = colorData.Color
+        local key,label = info[1],info[2]
+        ESPVisual.VisualButtons[key] = {Label = label, Button = Button(HubUI.ESPVisual,label,function()
+            ESPVisual[key] = not ESPVisual[key]
             UpdateESP()
-        end)
+            UpdateESPStatus()
+            ESPVisual.render()
+        end)}
     end
 
-    Label(ESPSection, "CORES DOS INIMIGOS", 25)
+    HubUI.ESPPalette = Section(ESPPage, "Paleta de cores", "Selecione um grupo e toque em uma cor.")
+    HubUI.ESPPalette.LayoutOrder = 2
 
-    for _, colorData in ipairs({
-        {Name = "VERMELHO", Color = Color3.fromRGB(255, 50, 50)},
-        {Name = "LARANJA", Color = Color3.fromRGB(255, 140, 30)},
-        {Name = "ROSA", Color = Color3.fromRGB(255, 0, 128)},
-        {Name = "CIANO", Color = Color3.fromRGB(0, 255, 255)}
-    }) do
-        Button(ESPSection, "INIMIGOS: " .. colorData.Name, function()
-            EnemyColor = colorData.Color
-            UpdateESP()
-        end)
+    function ESPVisual.paletteColor()
+        if ESPVisual.PaletteMode == "allies" then return TeamColor end
+        if ESPVisual.PaletteMode == "enemies" then return EnemyColor end
+        return SelectedColor
+    end
+    function ESPVisual.refreshPalette()
+        local names = {allies="Aliados",enemies="Inimigos",individual="Individual"}
+        ESPVisual.PaletteButton.Text = "Grupo: " .. names[ESPVisual.PaletteMode]
+        local selected = ESPVisual.paletteColor()
+        for _,item in ipairs(ESPVisual.Swatches) do
+            item.Button.Text = selected == item.Color and "✓" or ""
+            item.Stroke.Transparency = selected == item.Color and 0 or 0.7
+        end
+        ESPVisual.PalettePreview.BackgroundColor3 = selected
+        if ESPVisual.updatePreview then ESPVisual.updatePreview() end
+    end
+    ESPVisual.PaletteButton = Button(HubUI.ESPPalette, "Grupo: Aliados",function()
+        local nextMode = {allies="enemies",enemies="individual",individual="allies"}
+        ESPVisual.PaletteMode = nextMode[ESPVisual.PaletteMode]
+        ESPVisual.refreshPalette()
+    end)
+    ;(function()
+        local grid = Instance.new("Frame")
+        grid.Name = "PaletteGrid"
+        grid.Size = UDim2.new(1,0,0,82)
+        grid.BackgroundTransparency = 1
+        grid.Parent = HubUI.ESPPalette
+        local layout = Instance.new("UIGridLayout")
+        layout.CellSize = UDim2.new(0.2,-5,0,35)
+        layout.CellPadding = UDim2.fromOffset(5,5)
+        layout.FillDirectionMaxCells = 5
+        layout.SortOrder = Enum.SortOrder.LayoutOrder
+        layout.Parent = grid
+        ESPVisual.Swatches = {}
+        for index,entry in ipairs(AvailableColors) do
+            local color = entry.Color
+            local swatch = Instance.new("TextButton")
+            swatch.Name = entry.Name
+            swatch.LayoutOrder = index
+            swatch.BackgroundColor3 = color
+            swatch.Text = ""
+            swatch.TextColor3 = Color3.fromRGB(16,20,18)
+            swatch.Font = Enum.Font.GothamBold
+            swatch.TextSize = 18
+            swatch.BorderSizePixel = 0
+            swatch.Parent = grid
+            Instance.new("UICorner",swatch).CornerRadius = UDim.new(0,4)
+            local stroke = Instance.new("UIStroke")
+            stroke.Color = C.White
+            stroke.Thickness = 2
+            stroke.Parent = swatch
+            table.insert(ESPVisual.Swatches,{Button=swatch,Stroke=stroke,Color=color})
+            swatch.Activated:Connect(function()
+                if ESPVisual.PaletteMode=="allies" then TeamColor=color
+                elseif ESPVisual.PaletteMode=="enemies" then EnemyColor=color
+                else SelectedColor=color end
+                ESPVisual.refreshPalette()
+                UpdateESP()
+                if AutoSave then AutoSave.save() end
+            end)
+        end
+        local preview = Instance.new("Frame")
+        preview.Name = "CorSelecionada"
+        preview.Size = UDim2.new(1,0,0,10)
+        preview.BorderSizePixel = 0
+        preview.Parent = HubUI.ESPPalette
+        Instance.new("UICorner",preview).CornerRadius = UDim.new(0,3)
+        ESPVisual.PalettePreview = preview
+    end)()
+    ESPVisual.refreshPalette()
+
+    HubUI.ESPPreview = Section(ESPPage,"Prévia do ESP","O boneco demonstra as opções e a cor selecionadas.")
+    HubUI.ESPPreview.LayoutOrder = -1
+    do
+        local stage = Instance.new("Frame")
+        stage.Size = UDim2.new(1,0,0,250)
+        stage.BackgroundColor3 = C.Background
+        stage.BorderSizePixel = 0
+        stage.ClipsDescendants = true
+        stage.Parent = HubUI.ESPPreview
+        Instance.new("UICorner",stage).CornerRadius = UDim.new(0,8)
+        local figure = Instance.new("Frame")
+        figure.AnchorPoint = Vector2.new(0.5,0)
+        figure.Position = UDim2.fromScale(0.5,0)
+        figure.Size = UDim2.fromOffset(170,250)
+        figure.BackgroundTransparency = 1
+        figure.Parent = stage
+        local body = {}
+        local function rect(name,x,y,w,h,color,z)
+            local f = Instance.new("Frame")
+            f.Name = name
+            f.Position = UDim2.fromOffset(x,y)
+            f.Size = UDim2.fromOffset(w,h)
+            f.BackgroundColor3 = color
+            f.BorderSizePixel = 0
+            f.ZIndex = z or 2
+            f.Parent = figure
+            return f
+        end
+        local function part(name,x,y,w,h,r)
+            local f = rect(name,x,y,w,h,Color3.fromRGB(77,85,100),3)
+            Instance.new("UICorner",f).CornerRadius = UDim.new(0,r)
+            local stroke = Instance.new("UIStroke")
+            stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            stroke.Thickness = 1
+            stroke.Transparency = 0.25
+            stroke.Parent = f
+            table.insert(body,{Part=f,Stroke=stroke})
+        end
+        part("Head",69,34,32,32,6)
+        part("Torso",65,69,40,59,5)
+        part("LeftArm",45,72,17,62,4)
+        part("RightArm",108,72,17,62,4)
+        part("LeftLeg",65,132,18,65,4)
+        part("RightLeg",87,132,18,65,4)
+        local box = rect("Box",40,28,90,174,C.PinkLight,5)
+        box.BackgroundTransparency = 1
+        local outline = Instance.new("UIStroke")
+        outline.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+        outline.Thickness = 1.5
+        outline.Parent = box
+        local tracer = rect("Line",0,0,1,1,C.PinkLight,2)
+        local bones = {}
+        for i,pair in ipairs({
+            {85,50,85,76},{85,76,85,124},{85,76,54,83},{54,83,54,124},
+            {85,76,116,83},{116,83,116,124},{85,124,74,163},{74,163,74,191},
+            {85,124,96,163},{96,163,96,191}
+        }) do
+            bones[i] = {Frame=rect("Bone"..i,0,0,1,1,C.PinkLight,6), A=Vector2.new(pair[1],pair[2]), B=Vector2.new(pair[3],pair[4])}
+        end
+        local life = rect("Health",31,28,4,174,Color3.fromRGB(40,45,50),6)
+        local fill = Instance.new("Frame")
+        fill.AnchorPoint = Vector2.new(0,1)
+        fill.Position = UDim2.fromScale(0,1)
+        fill.Size = UDim2.fromScale(1,0.8)
+        fill.BorderSizePixel = 0
+        fill.BackgroundColor3 = Color3.fromRGB(84,231,127)
+        fill.ZIndex = 7
+        fill.Parent = life
+        local hp = Instance.new("TextLabel")
+        hp.Size = UDim2.fromOffset(30,16)
+        hp.Position = UDim2.fromOffset(0,28)
+        hp.BackgroundTransparency = 1
+        hp.Text = "80%"
+        hp.TextColor3 = C.White
+        hp.Font = Enum.Font.GothamBold
+        hp.TextSize = 10
+        hp.ZIndex = 7
+        hp.Parent = figure
+        local name = Instance.new("TextLabel")
+        name.Size = UDim2.fromOffset(170,20)
+        name.Position = UDim2.fromOffset(0,6)
+        name.BackgroundTransparency = 1
+        name.Font = Enum.Font.GothamBold
+        name.Text = "Boneco"
+        name.TextSize = 12
+        name.ZIndex = 7
+        name.Parent = figure
+        function ESPVisual.updatePreview()
+            local color = ESPVisual.paletteColor()
+            for _,item in ipairs(body) do
+                item.Part.BackgroundColor3 = ESPVisual.Highlight and color:Lerp(Color3.fromRGB(52,58,70),0.57) or Color3.fromRGB(77,85,100)
+                item.Stroke.Color = color
+                item.Stroke.Enabled = ESPVisual.Highlight
+            end
+            outline.Color = color
+            box.Visible = ESPVisual.Box
+            ESPVisual.segment(tracer,Vector2.new(85,246),Vector2.new(85,202),color,1.5)
+            tracer.Visible = ESPVisual.Line
+            for _,bone in ipairs(bones) do
+                ESPVisual.segment(bone.Frame,bone.A,bone.B,color,2)
+                bone.Frame.Visible = ESPVisual.Skeleton
+            end
+            life.Visible = ESPVisual.Health
+            hp.Visible = ESPVisual.Health
+            name.TextColor3 = color
+            name.Text = ESPVisual.ShowDistance and "Boneco • 25m" or "Boneco"
+        end
+        ESPVisual.updatePreview()
     end
 
-    Label(ESPSection, "MARCAR JOGADOR INDIVIDUALMENTE", 28)
+    HubUI.ESPIndividual = Section(ESPPage, "Marcação individual", "Selecione um jogador e use o grupo Individual da paleta.")
+    HubUI.ESPIndividual.LayoutOrder = 3
+    -- Lista antiga substituída pela paleta acima.
+
 
     local PlayerNameInput = Input(
-        ESPSection,
+        HubUI.ESPIndividual,
         "DIGITE O NOME DO JOGADOR",
         ""
     )
 
     local PlayerESPStatus = Label(
-        ESPSection,
+        HubUI.ESPIndividual,
         "NENHUM JOGADOR SELECIONADO",
         40
     )
 
     PlayerESPStatus.TextColor3 = C.PinkSoft
 
-    Button(ESPSection, "SELECIONAR JOGADOR", function()
+    Button(HubUI.ESPIndividual, "SELECIONAR JOGADOR", function()
         local searchName = string.lower(PlayerNameInput.Text)
         SelectedPlayer = nil
 
@@ -1767,16 +2340,7 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
         PlayerESPStatus.Text = "JOGADOR NÃO ENCONTRADO"
     end)
 
-    Label(ESPSection, "ESCOLHA A COR INDIVIDUAL", 25)
-
-    for _, colorData in ipairs(AvailableColors) do
-        Button(ESPSection, "COR: " .. colorData.Name, function()
-            SelectedColor = colorData.Color
-            PlayerESPStatus.Text = "COR SELECIONADA: " .. colorData.Name
-        end)
-    end
-
-    Button(ESPSection, "APLICAR COR AO JOGADOR", function()
+    Button(HubUI.ESPIndividual, "APLICAR COR AO JOGADOR", function()
         if not SelectedPlayer or not SelectedPlayer.Parent then
             PlayerESPStatus.Text = "SELECIONE UM JOGADOR PRIMEIRO"
             return
@@ -1789,7 +2353,7 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
             "COR APLICADA: " .. SelectedPlayer.DisplayName
     end)
 
-    Button(ESPSection, "REMOVER MARCAÇÃO INDIVIDUAL", function()
+    Button(HubUI.ESPIndividual, "REMOVER MARCAÇÃO INDIVIDUAL", function()
         if not SelectedPlayer then
             PlayerESPStatus.Text = "NENHUM JOGADOR SELECIONADO"
             return
@@ -1802,7 +2366,7 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
         PlayerESPStatus.Text = "MARCAÇÃO INDIVIDUAL REMOVIDA"
     end)
 
-    Button(ESPSection, "LIMPAR TODAS AS MARCAÇÕES INDIVIDUAIS", function()
+    Button(HubUI.ESPIndividual, "LIMPAR TODAS AS MARCAÇÕES INDIVIDUAIS", function()
         PlayerColors = {}
 
         for _, target in ipairs(Players:GetPlayers()) do
@@ -1817,22 +2381,28 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
 
     -- Atualização automática e respawn
     ESPConnection = RunService.Heartbeat:Connect(function(delta)
-        NPCESP.elapsed = NPCESP.elapsed + delta
-        if NPCESP.elapsed < 0.25 then return end
-        NPCESP.elapsed = 0
-        UpdateESP()
-        UpdateESPStatus()
+        ESPVisual.elapsed = ESPVisual.elapsed + delta
+        ESPVisual.renderElapsed = ESPVisual.renderElapsed + delta
+        if ESPVisual.elapsed >= 0.25 then
+            ESPVisual.elapsed = 0
+            UpdateESP()
+            UpdateESPStatus()
+        end
+        if ESPVisual.renderElapsed >= 1/30 then
+            ESPVisual.renderElapsed = 0
+            ESPVisual.render()
+        end
     end)
 
-    NPCESP.Removing = Players.PlayerRemoving:Connect(function(target)
+    ESPVisual.Removing = Players.PlayerRemoving:Connect(function(target)
         RemoveESP(target)
         PlayerColors[target] = nil
     end)
 
     local function StopESP()
-        if NPCESP.Removing then
-            NPCESP.Removing:Disconnect()
-            NPCESP.Removing = nil
+        if ESPVisual.Removing then
+            ESPVisual.Removing:Disconnect()
+            ESPVisual.Removing = nil
         end
         if ESPConnection then
             ESPConnection:Disconnect()
@@ -1850,6 +2420,7 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
         end
 
         PlayerColors = {}
+        if ESPVisual.Screen then ESPVisual.Screen:Destroy(); ESPVisual.Screen = nil end
     end
 
     Gui.Destroying:Connect(StopESP)
@@ -1862,1035 +2433,928 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
     -- FLY + ATRAVESSAR PAREDE + VELOCIDADE + PULO
     --==============================================================
 
-    local UtilsSection = Section(
-        UtilsPage,
-        "🛠 CHARLINN | UTILS",
-        "Voo, atravessar parede, velocidade e controle de pulo."
-    )
-
-    -- Aumenta a altura da seção para comportar os controles.
-    UtilsSection.Size = UDim2.new(1, -2, 0, 0)
-
-    --==============================================================
-    -- CONFIGURAÇÕES
-    --==============================================================
-
+    local UtilsSection = Section(UtilsPage,"Controle de voo","Use a movimentação normal. Espaço sobe e Ctrl desce no PC.")
     local FlyEnabled = false
     local NoclipEnabled = false
-
     local FlySpeed = 55
     local VerticalMode = 0
-
-    local FlyVelocity = nil
-    local FlyGyro = nil
-    local FlyConnection = nil
-    local NoclipConnection = nil
-
-    local OriginalCollisions = {}
-
-    local DefaultWalkSpeed = 16
-    local DefaultJumpPower = 50
     local AppliedMovement = {}
-
-    --==============================================================
-    -- CAMPOS DE CONFIGURAÇÃO
-    --==============================================================
-
-    local FlySpeedInput = Input(
-        UtilsSection,
-        "VELOCIDADE DO VOO",
-        "55"
-    )
-
-    local WalkSpeedInput = Input(
-        UtilsSection,
-        "VELOCIDADE DO PERSONAGEM",
-        "32"
-    )
-
-    local JumpPowerInput = Input(
-        UtilsSection,
-        "FORÇA DO PULO",
-        "70"
-    )
-
-    local UtilsStatus = Label(
-        UtilsSection,
-        "UTILS: AGUARDANDO",
-        65
-    )
-
-    UtilsStatus.TextColor3 = C.PinkSoft
-    UtilsStatus.TextYAlignment = Enum.TextYAlignment.Top
+    local Movement = {DefaultWalk=16,DefaultJump=50,Collisions={},Connections={}}
+    do
+        local char=Player.Character
+        local humanoid=char and char:FindFirstChildOfClass("Humanoid")
+        if humanoid then
+            Movement.DefaultWalk=math.clamp(humanoid.WalkSpeed,0,200)
+            Movement.DefaultJump=math.clamp(humanoid.JumpPower,0,200)
+            Movement.DefaultUseJumpPower=humanoid.UseJumpPower
+        end
+    end
+    HubUI.MoveTuning = Section(UtilsPage,"Velocidade e pulo","Arraste as barras para aplicar os valores.")
+    HubUI.MoveTuning.LayoutOrder = 1
 
     local function UpdateUtilsStatus()
-        UtilsStatus.Text =
-            "VOO: " .. (FlyEnabled and "ATIVADO" or "DESATIVADO")
-            .. "\nATRAVESSAR PAREDE: "
-            .. (NoclipEnabled and "ATIVADO" or "DESATIVADO")
-            .. "\nVELOCIDADE: " .. tostring(FlySpeed)
-
-        UtilsStatus.TextColor3 = C.PinkSoft
+        if Movement.Status then
+            Movement.Status.Text = "Voo: "..(FlyEnabled and "ON" or "OFF").."  |  "..FlySpeed.." studs/s"
+        end
+        if Movement.FlyButton then Movement.FlyButton.Text = FlyEnabled and "Voo [ON]" or "Voo [OFF]" end
+        if Movement.NoclipButton then Movement.NoclipButton.Text = NoclipEnabled and "Noclip [ON]" or "Noclip [OFF]" end
+        if Movement.TouchControls then Movement.TouchControls.Visible = FlyEnabled and UIS.TouchEnabled end
+        for _,button in ipairs(Movement.UpButtons or {}) do button.Text = VerticalMode==1 and "↑ Subindo" or "↑ Subir" end
+        for _,button in ipairs(Movement.DownButtons or {}) do button.Text = VerticalMode==-1 and "↓ Descendo" or "↓ Descer" end
     end
 
-    --==============================================================
-    -- FLY | DESATIVAR
-    --==============================================================
-
-    local function StopFly()
-
-        FlyEnabled = false
-        VerticalMode = 0
-
-        if FlyConnection then
-            FlyConnection:Disconnect()
-            FlyConnection = nil
+    function Movement.slider(parent,title,min,max,initial,onChange,page,onRelease)
+        page=page or UtilsPage
+        local row = Instance.new("Frame")
+        row.Size = UDim2.new(1,0,0,56)
+        row.BackgroundTransparency = 1
+        row.Parent = parent
+        local caption = Label(row,title,22)
+        caption.Size = UDim2.new(1,0,0,22)
+        caption.TextColor3 = C.PinkLight
+        local track = Instance.new("Frame")
+        track.Size = UDim2.new(1,-12,0,12)
+        track.Position = UDim2.fromOffset(6,34)
+        track.BackgroundColor3 = C.Background
+        track.BorderSizePixel = 0
+        track.Parent = row
+        Instance.new("UICorner",track).CornerRadius = UDim.new(1,0)
+        local fill = Instance.new("Frame")
+        fill.BackgroundColor3 = C.PinkLight
+        fill.BorderSizePixel = 0
+        fill.Parent = track
+        Instance.new("UICorner",fill).CornerRadius = UDim.new(1,0)
+        local knob = Instance.new("Frame")
+        knob.AnchorPoint = Vector2.new(0.5,0.5)
+        knob.Size = UDim2.fromOffset(19,19)
+        knob.BackgroundColor3 = C.White
+        knob.BorderSizePixel = 0
+        knob.Parent = track
+        Instance.new("UICorner",knob).CornerRadius = UDim.new(1,0)
+        local hit = Instance.new("TextButton")
+        hit.Text = ""
+        hit.BackgroundTransparency = 1
+        hit.Size = UDim2.new(1,0,0,34)
+        hit.Position = UDim2.fromOffset(0,23)
+        hit.ZIndex = 5
+        hit.Parent = row
+        local state = {Value=initial,Input=nil}
+        function state.set(value,apply)
+            value = math.clamp(math.floor((tonumber(value) or initial)+0.5),min,max)
+            state.Value = value
+            caption.Text = title..": "..value
+            local percent = (value-min)/(max-min)
+            fill.Size = UDim2.fromScale(percent,1)
+            knob.Position = UDim2.fromScale(percent,0.5)
+            if apply then onChange(value) end
         end
-
-        if FlyVelocity then
-            FlyVelocity:Destroy()
-            FlyVelocity = nil
-        end
-
-        if FlyGyro then
-            FlyGyro:Destroy()
-            FlyGyro = nil
-        end
-
-        UpdateUtilsStatus()
-    end
-
-    --==============================================================
-    -- FLY | ATIVAR
-    --==============================================================
-
-    local function StartFly()
-
-        local character = Player.Character
-
-        if not character then
-            SetStatus(UtilsStatus, "PERSONAGEM NÃO ENCONTRADO", C.Red)
-            return
-        end
-
-        local root = character:FindFirstChild("HumanoidRootPart")
-        local humanoid = character:FindFirstChildOfClass("Humanoid")
-
-        if not root or not humanoid then
-            SetStatus(UtilsStatus, "PERSONAGEM NÃO CARREGADO", C.Red)
-            return
-        end
-
-        StopFly()
-
-        FlyEnabled = true
-
-        FlyVelocity = Instance.new("BodyVelocity")
-        FlyVelocity.Name = "CHARLINN_FlyVelocity"
-        FlyVelocity.MaxForce = Vector3.new(1000000, 1000000, 1000000)
-        FlyVelocity.Velocity = Vector3.zero
-        FlyVelocity.Parent = root
-
-        FlyGyro = Instance.new("BodyGyro")
-        FlyGyro.Name = "CHARLINN_FlyGyro"
-        FlyGyro.MaxTorque = Vector3.new(1000000, 1000000, 1000000)
-        FlyGyro.P = 10000
-        FlyGyro.CFrame = workspace.CurrentCamera.CFrame
-        FlyGyro.Parent = root
-
-        FlyConnection = RunService.Heartbeat:Connect(function()
-
-            if not FlyEnabled then
-                return
+        local function at(x)
+            if track.AbsoluteSize.X>0 then
+                state.set(min+(max-min)*math.clamp((x-track.AbsolutePosition.X)/track.AbsoluteSize.X,0,1),true)
             end
-
-            local currentCharacter = Player.Character
-            local currentRoot = currentCharacter
-                and currentCharacter:FindFirstChild("HumanoidRootPart")
-
-            local currentHumanoid = currentCharacter
-                and currentCharacter:FindFirstChildOfClass("Humanoid")
-
-            if not currentRoot or not currentHumanoid then
-                StopFly()
-                return
+        end
+        hit.InputBegan:Connect(function(input)
+            if state.Input then return end
+            if input.UserInputType==Enum.UserInputType.Touch or input.UserInputType==Enum.UserInputType.MouseButton1 then
+                state.Input=input
+                page.ScrollingEnabled=false
+                at(input.Position.X)
             end
-
-            local camera = workspace.CurrentCamera
-
-            if not camera then
-                return
-            end
-
-            local moveDirection = currentHumanoid.MoveDirection
-
-            local horizontalVelocity = moveDirection * FlySpeed
-            local verticalVelocity = VerticalMode * FlySpeed
-
-            FlyVelocity.Velocity =
-                horizontalVelocity + Vector3.new(0, verticalVelocity, 0)
-
-            FlyGyro.CFrame = camera.CFrame
-
         end)
-
-        UpdateUtilsStatus()
+        table.insert(Movement.Connections,UIS.InputChanged:Connect(function(input)
+            if state.Input and (input==state.Input or (state.Input.UserInputType==Enum.UserInputType.MouseButton1 and input.UserInputType==Enum.UserInputType.MouseMovement)) then
+                at(input.Position.X)
+            end
+        end))
+        table.insert(Movement.Connections,UIS.InputEnded:Connect(function(input)
+            if input==state.Input or (state.Input and state.Input.UserInputType==Enum.UserInputType.MouseButton1 and input.UserInputType==Enum.UserInputType.MouseButton1) then
+                state.Input=nil
+                page.ScrollingEnabled=true
+                if onRelease then onRelease() end
+                if AutoSave then AutoSave.save() end
+            end
+        end))
+        state.set(initial,false)
+        return state
     end
-
-    --==============================================================
-    -- BOTÃO VOAR ON / OFF
-    --==============================================================
-
-    local FlyButton
-
-    FlyButton = Button(
-        UtilsSection,
-        "♡ VOAR: DESATIVADO",
-        function()
-
-            if FlyEnabled then
-
-                StopFly()
-                FlyButton.Text = "♡ VOAR: DESATIVADO"
-
-            else
-
-                StartFly()
-
-                if FlyEnabled then
-                    FlyButton.Text = "♥ VOAR: ATIVADO"
-                end
-
-            end
-
+    function Movement.apply()
+        local char=Player.Character
+        local hum=char and char:FindFirstChildOfClass("Humanoid")
+        if hum then
+            if AppliedMovement.walk~=nil then hum.WalkSpeed=AppliedMovement.walk end
+            if AppliedMovement.jump~=nil then hum.UseJumpPower=true; hum.JumpPower=AppliedMovement.jump end
         end
-    )
-
-    --==============================================================
-    -- SUBIR E DESCER
-    --==============================================================
-
-    local UpButton
-
-    UpButton = Button(
-        UtilsSection,
-        "⬆ SUBIR: DESATIVADO",
-        function()
-
-            if not FlyEnabled then
-                SetStatus(UtilsStatus, "ATIVE O VOO PRIMEIRO", C.Red)
-                return
-            end
-
-            if VerticalMode == 1 then
-                VerticalMode = 0
-            else
-                VerticalMode = 1
-            end
-
-            UpButton.Text = VerticalMode == 1
-                and "⬆ SUBINDO"
-                or "⬆ SUBIR: DESATIVADO"
-
-            DownButton.Text = VerticalMode == -1
-                and "⬇ DESCENDO"
-                or "⬇ DESCER: DESATIVADO"
-
-        end
-    )
-
-    local DownButton
-
-    DownButton = Button(
-        UtilsSection,
-        "⬇ DESCER: DESATIVADO",
-        function()
-
-            if not FlyEnabled then
-                SetStatus(UtilsStatus, "ATIVE O VOO PRIMEIRO", C.Red)
-                return
-            end
-
-            if VerticalMode == -1 then
-                VerticalMode = 0
-            else
-                VerticalMode = -1
-            end
-
-            UpButton.Text = VerticalMode == 1
-                and "⬆ SUBINDO"
-                or "⬆ SUBIR: DESATIVADO"
-
-            DownButton.Text = VerticalMode == -1
-                and "⬇ DESCENDO"
-                or "⬇ DESCER: DESATIVADO"
-
-        end
-    )
-
-    --==============================================================
-    -- VELOCIDADE DO VOO
-    --==============================================================
-
-    Button(UtilsSection, "⚡ APLICAR VELOCIDADE DO VOO", function()
-
-        local value = tonumber(FlySpeedInput.Text)
-
-        if not value or value < 5 or value > 200 then
-            SetStatus(UtilsStatus, "VALOR INVÁLIDO: USE 5 ATÉ 200", C.Red)
-            return
-        end
-
-        FlySpeed = value
-
-        SetStatus(
-            UtilsStatus,
-            "VELOCIDADE DO VOO DEFINIDA: " .. FlySpeed,
-            C.Green
-        )
-
+    end
+    Movement.FlySlider=Movement.slider(UtilsSection,"Velocidade do voo",5,200,55,function(value)
+        FlySpeed=value
+        UpdateUtilsStatus()
     end)
-
-    --==============================================================
-    -- ATRAVESSAR PAREDE | NOCLIP
-    --==============================================================
-
-    local function RestoreCollisions()
-
-        for part, originalValue in pairs(OriginalCollisions) do
-
-            if part and part.Parent then
-                part.CanCollide = originalValue
-            end
-
+    Movement.WalkSlider=Movement.slider(HubUI.MoveTuning,"Speed",0,200,Movement.DefaultWalk,function(value)
+        AppliedMovement.walk=value
+        Movement.apply()
+    end)
+    Movement.JumpSlider=Movement.slider(HubUI.MoveTuning,"Jump Power",0,200,Movement.DefaultJump,function(value)
+        AppliedMovement.jump=value
+        Movement.apply()
+    end)
+    Button(HubUI.MoveTuning,"Restaurar velocidade e pulo",function()
+        AppliedMovement.walk=nil
+        AppliedMovement.jump=nil
+        local char=Player.Character
+        local hum=char and char:FindFirstChildOfClass("Humanoid")
+        if hum then hum.WalkSpeed=Movement.DefaultWalk; hum.UseJumpPower=Movement.DefaultUseJumpPower~=false; hum.JumpPower=Movement.DefaultJump end
+        Movement.WalkSlider.set(Movement.DefaultWalk,false)
+        Movement.JumpSlider.set(Movement.DefaultJump,false)
+    end)
+    function Movement.clearFlight()
+        if Movement.FlyConnection then Movement.FlyConnection:Disconnect(); Movement.FlyConnection=nil end
+        for _,obj in ipairs(Movement.FlightObjects or {}) do obj:Destroy() end
+        Movement.FlightObjects={}
+        if Movement.Root and Movement.Root.Parent then
+            pcall(function() Movement.Root.AssemblyLinearVelocity=Vector3.zero end)
         end
-
-        OriginalCollisions = {}
+        Movement.Root=nil
+        if Movement.Humanoid and Movement.Humanoid.Parent and Movement.OldRotate~=nil then
+            Movement.Humanoid.AutoRotate=Movement.OldRotate
+        end
+        Movement.Humanoid=nil
+        Movement.OldRotate=nil
+        VerticalMode=0
     end
-
-    local function ApplyNoclip()
-
-        local character = Player.Character
-
-        if not character then
-            return
-        end
-
-        for _, part in ipairs(character:GetDescendants()) do
-
-            if part:IsA("BasePart") then
-
-                if OriginalCollisions[part] == nil then
-                    OriginalCollisions[part] = part.CanCollide
-                end
-
-                part.CanCollide = false
-
-            end
-
-        end
-
-    end
-
-    local function StopNoclip()
-
-        NoclipEnabled = false
-
-        if NoclipConnection then
-            NoclipConnection:Disconnect()
-            NoclipConnection = nil
-        end
-
-        RestoreCollisions()
+    local function StopFly()
+        FlyEnabled=false
+        Movement.clearFlight()
         UpdateUtilsStatus()
-
     end
-
-    local NoclipButton
-
-    NoclipButton = Button(
-        UtilsSection,
-        "♡ ATRAVESSAR PAREDE: OFF",
-        function()
-
-            if NoclipEnabled then
-
-                StopNoclip()
-                NoclipButton.Text = "♡ ATRAVESSAR PAREDE: OFF"
-
-            else
-
-                NoclipEnabled = true
-
-                NoclipConnection = RunService.Stepped:Connect(function()
-                    if NoclipEnabled then
-                        ApplyNoclip()
-                    end
-                end)
-
-                NoclipButton.Text = "♥ ATRAVESSAR PAREDE: ON"
+    local function StartFly()
+        if HubUI.TP and HubUI.TP.Active then HubUI.TP.stop("Voo manual ativado") end
+        if HubUI.Route and HubUI.Route.Active then HubUI.Route.stop() end
+        Movement.clearFlight()
+        local char=Player.Character
+        local root=char and char:FindFirstChild("HumanoidRootPart")
+        local hum=char and char:FindFirstChildOfClass("Humanoid")
+        if not root or not hum or hum.Health<=0 then FlyEnabled=false; UpdateUtilsStatus(); return end
+        FlyEnabled=true
+        Movement.Humanoid=hum
+        Movement.Root=root
+        Movement.OldRotate=hum.AutoRotate
+        hum.AutoRotate=false
+        local attach=Instance.new("Attachment")
+        attach.Name="CBFlightAttachment"
+        attach.Parent=root
+        local velocity=Instance.new("LinearVelocity")
+        velocity.Name="CBFlightVelocity"
+        velocity.Attachment0=attach
+        velocity.RelativeTo=Enum.ActuatorRelativeTo.World
+        velocity.VelocityConstraintMode=Enum.VelocityConstraintMode.Vector
+        velocity.MaxForce=1000000
+        velocity.VectorVelocity=Vector3.zero
+        velocity.Parent=root
+        local align=Instance.new("AlignOrientation")
+        align.Name="CBFlightOrientation"
+        align.Mode=Enum.OrientationAlignmentMode.OneAttachment
+        align.Attachment0=attach
+        align.MaxTorque=1000000
+        align.Responsiveness=20
+        align.CFrame=root.CFrame.Rotation
+        align.Parent=root
+        Movement.FlightObjects={velocity,align,attach}
+        Movement.FlyConnection=RunService.Heartbeat:Connect(function()
+            if not Gui.Parent or Player.Character~=char or not root.Parent or hum.Health<=0 then
+                Movement.clearFlight()
                 UpdateUtilsStatus()
-
+                return
             end
-
-        end
-    )
-
-    --==============================================================
-    -- VELOCIDADE DO PERSONAGEM
-    --==============================================================
-
-    Button(UtilsSection, "⚡ APLICAR VELOCIDADE", function()
-
-        local value = tonumber(WalkSpeedInput.Text)
-
-        if not value or value < 0 or value > 200 then
-            SetStatus(UtilsStatus, "VELOCIDADE INVÁLIDA (0–200)", C.Red)
-            return
-        end
-
-        local character = Player.Character
-        local humanoid = character
-            and character:FindFirstChildOfClass("Humanoid")
-
-        if not humanoid then
-            SetStatus(UtilsStatus, "HUMANOID NÃO ENCONTRADO", C.Red)
-            return
-        end
-
-        humanoid.WalkSpeed = value
-        AppliedMovement.walk = value
-
-        SetStatus(
-            UtilsStatus,
-            "VELOCIDADE APLICADA: " .. value,
-            C.Green
-        )
-
-    end)
-
-    --==============================================================
-    -- FORÇA DO PULO
-    --==============================================================
-
-    Button(UtilsSection, "⬆ APLICAR FORÇA DO PULO", function()
-
-        local value = tonumber(JumpPowerInput.Text)
-
-        if not value or value < 0 or value > 200 then
-            SetStatus(UtilsStatus, "PULO INVÁLIDO (0–200)", C.Red)
-            return
-        end
-
-        local character = Player.Character
-        local humanoid = character
-            and character:FindFirstChildOfClass("Humanoid")
-
-        if not humanoid then
-            SetStatus(UtilsStatus, "HUMANOID NÃO ENCONTRADO", C.Red)
-            return
-        end
-
-        humanoid.UseJumpPower = true
-        humanoid.JumpPower = value
-        AppliedMovement.jump = value
-
-        SetStatus(
-            UtilsStatus,
-            "FORÇA DO PULO APLICADA: " .. value,
-            C.Green
-        )
-
-    end)
-
-    --==============================================================
-    -- RESTAURAR PADRÕES
-    --==============================================================
-
-    Button(UtilsSection, "↺ RESTAURAR VELOCIDADE E PULO", function()
-
-        local character = Player.Character
-        local humanoid = character
-            and character:FindFirstChildOfClass("Humanoid")
-
-        if humanoid then
-            humanoid.WalkSpeed = DefaultWalkSpeed
-            humanoid.UseJumpPower = true
-            humanoid.JumpPower = DefaultJumpPower
-        end
-
-        AppliedMovement.walk = nil
-        AppliedMovement.jump = nil
-        WalkSpeedInput.Text = tostring(DefaultWalkSpeed)
-        JumpPowerInput.Text = tostring(DefaultJumpPower)
-
-        SetStatus(UtilsStatus, "CONFIGURAÇÕES RESTAURADAS", C.Green)
-
-    end)
-
-    --==============================================================
-    -- RESPawn | REAPLICAR NOCLIP
-    --==============================================================
-
-    Player.CharacterAdded:Connect(function()
-
-        task.wait(1)
-
-        if NoclipEnabled then
-            ApplyNoclip()
-        end
-
-        if FlyEnabled then
-            StartFly()
-        end
-
-    end)
-
-    --==============================================================
-    -- LIMPEZA DOS SISTEMAS
-    --==============================================================
-
-    local function StopAllUtils()
-
-        StopFly()
-        StopNoclip()
-
-        VerticalMode = 0
-
-        UpButton.Text = "⬆ SUBIR: DESATIVADO"
-        DownButton.Text = "⬇ DESCER: DESATIVADO"
-        FlyButton.Text = "♡ VOAR: DESATIVADO"
-        NoclipButton.Text = "♡ ATRAVESSAR PAREDE: OFF"
-
+            local camera=workspace.CurrentCamera
+            if not camera then return end
+            local v=VerticalMode
+            if not UIS:GetFocusedTextBox() then
+                if UIS:IsKeyDown(Enum.KeyCode.Space) then v=1
+                elseif UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.RightControl) then v=-1 end
+            end
+            local move=hum.MoveDirection
+            local horizontal=Vector3.new(move.X,0,move.Z)
+            if horizontal.Magnitude>1 then horizontal=horizontal.Unit end
+            velocity.VectorVelocity=horizontal*FlySpeed+Vector3.new(0,v*FlySpeed,0)
+            local look=camera.CFrame.LookVector
+            local flat=Vector3.new(look.X,0,look.Z)
+            if flat.Magnitude>0.001 then align.CFrame=CFrame.lookAt(Vector3.zero,flat.Unit) end
+        end)
+        UpdateUtilsStatus()
     end
-
+    Movement.Status=Label(UtilsSection,"Voo: OFF",24)
+    Movement.FlyButton=Button(UtilsSection,"♡ VOAR: DESATIVADO",function()
+        if FlyEnabled then StopFly() else StartFly() end
+    end)
+    Movement.UpButtons={}
+    Movement.DownButtons={}
+    local function vertical(dir)
+        if not FlyEnabled then return end
+        VerticalMode=VerticalMode==dir and 0 or dir
+        UpdateUtilsStatus()
+    end
+    local row=Instance.new("Frame")
+    row.Size=UDim2.new(1,0,0,36)
+    row.BackgroundTransparency=1
+    row.Parent=UtilsSection
+    local up=Button(row,"↑ Subir",function() vertical(1) end)
+    up.Size=UDim2.new(0.5,-4,1,0)
+    local down=Button(row,"↓ Descer",function() vertical(-1) end)
+    down.Size=UDim2.new(0.5,-4,1,0)
+    down.Position=UDim2.new(0.5,4,0,0)
+    table.insert(Movement.UpButtons,up)
+    table.insert(Movement.DownButtons,down)
+    do
+        local mobile=Instance.new("Frame")
+        mobile.Name="MobileFlight"
+        mobile.AnchorPoint=Vector2.new(1,0.5)
+        mobile.Position=UDim2.new(1,-12,0.36,0)
+        mobile.Size=UDim2.fromOffset(104,94)
+        mobile.BackgroundTransparency=1
+        mobile.Visible=false
+        mobile.ZIndex=110
+        mobile.Parent=Gui
+        Movement.TouchControls=mobile
+        for index,item in ipairs({{1,"↑ Subir"},{-1,"↓ Descer"}}) do
+            local b=Button(mobile,item[2],function() vertical(item[1]) end)
+            b.Size=UDim2.fromOffset(104,42)
+            b.Position=UDim2.fromOffset(0,(index-1)*47)
+            b.ZIndex=111
+            table.insert(index==1 and Movement.UpButtons or Movement.DownButtons,b)
+        end
+    end
+    function Movement.restoreCollisions()
+        for part,original in pairs(Movement.Collisions) do if part.Parent then part.CanCollide=original end end
+        Movement.Collisions={}
+    end
+    function Movement.stopNoclip()
+        NoclipEnabled=false
+        if Movement.NoclipConnection then Movement.NoclipConnection:Disconnect(); Movement.NoclipConnection=nil end
+        Movement.restoreCollisions()
+        UpdateUtilsStatus()
+    end
+    Movement.NoclipButton=Button(HubUI.MoveTuning,"♡ ATRAVESSAR PAREDE: OFF",function()
+        if NoclipEnabled then Movement.stopNoclip(); return end
+        if HubUI.TP and HubUI.TP.Active then HubUI.TP.stop("Noclip solicitado") end
+        NoclipEnabled=true
+        Movement.NoclipConnection=RunService.Stepped:Connect(function()
+            local char=Player.Character
+            if not char then return end
+            for _,p in ipairs(char:GetDescendants()) do
+                if p:IsA("BasePart") then
+                    if Movement.Collisions[p]==nil then Movement.Collisions[p]=p.CanCollide end
+                    p.CanCollide=false
+                end
+            end
+        end)
+        UpdateUtilsStatus()
+    end)
+    table.insert(Movement.Connections,Player.CharacterRemoving:Connect(function()
+        Movement.clearFlight()
+        Movement.restoreCollisions()
+    end))
+    table.insert(Movement.Connections,Player.CharacterAdded:Connect(function(char)
+        char:WaitForChild("HumanoidRootPart",10)
+        char:WaitForChild("Humanoid",10)
+        if not Gui.Parent or Player.Character~=char then return end
+        Movement.apply()
+        if FlyEnabled then StartFly() end
+    end))
+    local function StopAllUtils()
+        StopFly()
+        Movement.stopNoclip()
+        for _,connection in ipairs(Movement.Connections) do connection:Disconnect() end
+        Movement.Connections={}
+    end
+    Gui.Destroying:Connect(StopAllUtils)
     UpdateUtilsStatus()
 
-    --==============================================================
-    -- UTILS | TELEPORTE POR NOME / APELIDO
-    --==============================================================
-    ;(function()
-        local section = Section(TeleportPage, "➤ TP PARA JOGADOR", "Digite as primeiras 4 letras do nome ou apelido.")
-        section.LayoutOrder = -50
-        section.Size = UDim2.new(1, -2, 0, 0)
-        section.AutomaticSize = Enum.AutomaticSize.Y
-
-        local search = Input(section, "EX: RENA", "")
-        search.LayoutOrder = 3
-        local status = Label(section, "DIGITE PELO MENOS 4 LETRAS", 32)
-        status.LayoutOrder = 4
-        status.TextColor3 = C.PinkSoft
-
-        local selected = nil
-        local matches = {}
-        local slots = {}
-
-        local function renderSelection()
-            for index, slot in ipairs(slots) do
-                local target = matches[index]
-                slot.Visible = target ~= nil
-                if target then
-                    slot.Text = (target == selected and "♥ " or "♡ ")
-                        .. target.DisplayName .. " (@" .. target.Name .. ")"
-                    slot.BackgroundColor3 = target == selected and C.Pink or C.Panel
-                end
-            end
+-- KILL NPC | alcance, busca, execução e loop independentes
+    HubUI.Kill={Range=50,Delay=250,Active=false,Busy=false,Closed=false,Token=0,LocalTotal=0,ServerTotal=0}
+    do
+        local state=HubUI.Kill
+        local control=Section(HubUI.KillPage,"Kill NPC","Modo local disponível sem módulo. O efeito real requer servidor.")
+        local settings=Section(HubUI.KillPage,"Ajustes","Não usa a opção de penetração de objetos.")
+        settings.LayoutOrder=1
+        HubUI.KillControl=control
+        HubUI.KillSettings=settings
+        state.Status=Label(control,"Aguardando",48)
+        state.Count=Label(control,"Servidor: 0 | Local: 0",26)
+        state.RangeSlider=Movement.slider(settings,"Raio (studs)",5,300,state.Range,function(value) state.Range=value end,HubUI.KillPage)
+        state.DelaySlider=Movement.slider(settings,"Intervalo (ms)",250,2000,state.Delay,function(value) state.Delay=value end,HubUI.KillPage)
+        local function refresh()
+            if state.Closed then return end
+            state.LoopButton.Text=state.Active and "Loop Kill [ON]" or "Loop Kill [OFF]"
+            state.LoopButton.BackgroundColor3=state.Active and C.Pink or C.Panel
         end
-
-        for index = 1, 6 do
-            local i = index
-            local slot = Button(section, "RESULTADO " .. i, function()
-                local target = matches[i]
-                if not target or target.Parent ~= Players then return end
-                selected = target
-                renderSelection()
-                SetStatus(status, "SELECIONADO: @" .. target.Name, C.Green)
-            end)
-            slot.LayoutOrder = 4 + i
-            slot.Visible = false
-            slot.TextTruncate = Enum.TextTruncate.AtEnd
-            slots[i] = slot
-        end
-
-        local function refresh(excluded)
-            selected = nil
-            matches = {}
-            local query = string.lower(search.Text:match("^%s*(.-)%s*$") or "")
-            query = query:gsub("^@", "")
-            local length = utf8.len(query) or #query
-            if length < 4 then
-                SetStatus(status, "DIGITE PELO MENOS 4 LETRAS", C.PinkSoft)
-                renderSelection()
-                return
+        local function localPreview(action)
+            local root=GetRoot()
+            local char=Player.Character
+            local hum=char and char:FindFirstChildOfClass("Humanoid")
+            if not root or not hum or hum.Health<=0 then return false,0,"Personagem indisponível","local" end
+            local characters={}
+            for _,player in ipairs(Players:GetPlayers()) do
+                if player.Character then table.insert(characters,player.Character) end
             end
-
-            for _, target in ipairs(Players:GetPlayers()) do
-                if target ~= Player and target ~= excluded then
-                    local name = string.lower(target.Name)
-                    local display = string.lower(target.DisplayName)
-                    if name:sub(1, #query) == query or display:sub(1, #query) == query then
-                        table.insert(matches, target)
-                    end
-                end
-            end
-            table.sort(matches, function(left, right)
-                local l = string.lower(left.Name)
-                local r = string.lower(right.Name)
-                if l == query then return r ~= query end
-                if r == query then return false end
-                return l < r
-            end)
-
-            if #matches == 1 then
-                selected = matches[1]
-                SetStatus(status, "ENCONTRADO: @" .. selected.Name, C.Green)
-            elseif #matches > 1 and string.lower(matches[1].Name) == query then
-                selected = matches[1]
-                SetStatus(status, "NOME EXATO: @" .. selected.Name, C.Green)
-            elseif #matches > 6 then
-                SetStatus(status, tostring(#matches) .. " RESULTADOS. DIGITE MAIS LETRAS.", C.PinkSoft)
-            elseif #matches > 1 then
-                SetStatus(status, "SELECIONE UM DOS JOGADORES", C.PinkSoft)
-            else
-                SetStatus(status, "NENHUM JOGADOR ENCONTRADO", C.Red)
-            end
-            renderSelection()
-        end
-
-        local teleportButton = Button(section, "➤ TELEPORTAR AO JOGADOR", function()
-            local target = selected
-            if not target or target.Parent ~= Players then
-                SetStatus(status, "SELECIONE UM JOGADOR PRIMEIRO", C.Red)
-                return
-            end
-
-            local root = GetRoot()
-            local character = Player.Character
-            local targetCharacter = target.Character
-            local destination = targetCharacter and targetCharacter:FindFirstChild("HumanoidRootPart")
-            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-            local targetHumanoid = targetCharacter and targetCharacter:FindFirstChildOfClass("Humanoid")
-
-            if not root or not humanoid or humanoid.Health <= 0 then
-                SetStatus(status, "SEU PERSONAGEM NÃO ESTÁ DISPONÍVEL", C.Red)
-                return
-            end
-            if not destination or not targetHumanoid or targetHumanoid.Health <= 0 then
-                SetStatus(status, "ALVO SEM PERSONAGEM DISPONÍVEL", C.Red)
-                return
-            end
-            if humanoid.SeatPart then
-                humanoid.Sit = false
-                task.wait(0.1)
-                if not root.Parent or not destination.Parent or target.Parent ~= Players then return end
-            end
-            -- Ao lado do jogador, para não sobrepor os personagens.
-            root.CFrame = destination.CFrame * CFrame.new(4, 2, 0)
-            root.AssemblyLinearVelocity = Vector3.zero
-            root.AssemblyAngularVelocity = Vector3.zero
-            SetStatus(status, "TP SOLICITADO: @" .. target.Name, C.Green)
-        end)
-        teleportButton.LayoutOrder = 11
-
-        search:GetPropertyChangedSignal("Text"):Connect(function() refresh() end)
-        local joined = Players.PlayerAdded:Connect(function() refresh() end)
-        local left = Players.PlayerRemoving:Connect(function(target) refresh(target) end)
-        Gui.Destroying:Connect(function()
-            joined:Disconnect()
-            left:Disconnect()
-        end)
-        refresh()
-    end)()
-
-    --==============================================================
-    -- ABA 3 | TELEPORT
-    --==============================================================
-
-    local TeleportSection = Section(
-        TeleportPage,
-        "➤ CHARLINN | TELEPORT",
-        "Salve posições e acompanhe os pontos marcados no mapa."
-    )
-
-    --==============================================================
-    -- CONFIGURAÇÕES
-    --==============================================================
-
-    local TeleportPoints = {}
-    local TeleportLoopEnabled = false
-    local TeleportDelay = 2
-    local TeleportIndex = 1
-
-    local TeleportDelayInput = Input(
-        TeleportSection,
-        "DELAY EM SEGUNDOS",
-        "2"
-    )
-
-    local TeleportStatus = Label(
-        TeleportSection,
-        "TELEPORT: DESATIVADO\nPOSIÇÕES: 0",
-        48
-    )
-
-    TeleportStatus.TextColor3 = C.PinkSoft
-    TeleportStatus.TextYAlignment = Enum.TextYAlignment.Top
-
-    --==============================================================
-    -- ATUALIZAR STATUS
-    --==============================================================
-
-    local function UpdateTeleportStatus()
-        local text = "TELEPORT: "
-            .. (TeleportLoopEnabled and "ATIVADO" or "DESATIVADO")
-
-        text = text .. "\nPOSIÇÕES SALVAS: " .. #TeleportPoints
-
-        if #TeleportPoints > 0 then
-            text = text .. "\nPRÓXIMO PONTO: " .. TeleportIndex
-        end
-
-        TeleportStatus.Text = text
-
-        TeleportStatus.TextColor3 =
-            TeleportLoopEnabled and C.Green or C.PinkSoft
-    end
-
-    --==============================================================
-    -- CRIAR SETA NO MAPA
-    --==============================================================
-
-    local function CreateTeleportMarker(position, number)
-
-        local marker = Instance.new("Part")
-        marker.Name = "CHARLINN_TP_MARKER_" .. number
-        marker.Size = Vector3.new(0.2, 0.2, 0.2)
-        marker.Position = position + Vector3.new(0, 4, 0)
-        marker.Anchored = true
-        marker.CanCollide = false
-        marker.CanTouch = false
-        marker.CanQuery = false
-        marker.Transparency = 1
-        marker.Parent = workspace
-
-        local billboard = Instance.new("BillboardGui")
-        billboard.Name = "TeleportArrow"
-        billboard.Size = UDim2.fromOffset(120, 55)
-        billboard.AlwaysOnTop = true
-        billboard.StudsOffset = Vector3.new(0, 1, 0)
-        billboard.Adornee = marker
-        billboard.Parent = marker
-
-        local arrow = Instance.new("TextLabel")
-        arrow.Size = UDim2.fromScale(1, 1)
-        arrow.BackgroundTransparency = 1
-        arrow.Text = "▼ PONTO " .. number
-        arrow.TextColor3 = C.Pink
-        arrow.TextStrokeColor3 = Color3.new(0, 0, 0)
-        arrow.TextStrokeTransparency = 0
-        arrow.Font = Enum.Font.GothamBlack
-        arrow.TextSize = 15
-        arrow.Parent = billboard
-
-        return marker
-    end
-
-    --==============================================================
-    -- ADICIONAR POSIÇÃO
-    --==============================================================
-
-    Button(TeleportSection, "＋ ADICIONAR POSIÇÃO", function()
-
-        local root = GetRoot()
-
-        if not root then
-            TeleportStatus.Text = "PERSONAGEM NÃO ENCONTRADO"
-            return
-        end
-
-        local position = root.Position
-        local number = #TeleportPoints + 1
-
-        local marker = CreateTeleportMarker(position, number)
-
-        table.insert(TeleportPoints, {
-            Position = position,
-            Marker = marker
-        })
-
-        UpdateTeleportStatus()
-
-    end)
-
-    --==============================================================
-    -- SALVAR DELAY
-    --==============================================================
-
-    Button(TeleportSection, "◷ SALVAR DELAY", function()
-
-        local value = tonumber(TeleportDelayInput.Text)
-
-        if not value or value < 0.5 or value > 60 then
-            TeleportStatus.Text = "DELAY INVÁLIDO (0.5 ATÉ 60)"
-            TeleportStatus.TextColor3 = C.Red
-            return
-        end
-
-        TeleportDelay = value
-
-        TeleportStatus.Text = "DELAY DEFINIDO: "
-            .. TeleportDelay .. " SEGUNDOS"
-
-        TeleportStatus.TextColor3 = C.Green
-
-    end)
-
-    --==============================================================
-    -- LOOP TELEPORT ON / OFF
-    --==============================================================
-
-    local TeleportButton
-
-    TeleportButton = Button(
-        TeleportSection,
-        "♡ LOOP TP: DESATIVADO",
-        function()
-
-            if TeleportLoopEnabled then
-
-                TeleportLoopEnabled = false
-
-                TeleportButton.Text = "♡ LOOP TP: DESATIVADO"
-
-                UpdateTeleportStatus()
-
-                return
-            end
-
-            if #TeleportPoints == 0 then
-                TeleportStatus.Text = "ADICIONE UMA POSIÇÃO PRIMEIRO!"
-                TeleportStatus.TextColor3 = C.Red
-                return
-            end
-
-            TeleportLoopEnabled = true
-            TeleportIndex = 1
-
-            TeleportButton.Text = "♥ LOOP TP: ATIVADO"
-
-            UpdateTeleportStatus()
-
-            task.spawn(function()
-
-                while TeleportLoopEnabled and Gui.Parent do
-
-                    if #TeleportPoints == 0 then
-                        break
-                    end
-
-                    local point = TeleportPoints[TeleportIndex]
-                    local root = GetRoot()
-
-                    if root and point then
-
-                        local targetPosition = point.Position
-
-                        -- Teleporte para a posição salva
-                        root.CFrame = CFrame.new(
-                            targetPosition + Vector3.new(0, 3, 0)
-                        )
-
-                        -- Próxima posição
-                        TeleportIndex = TeleportIndex + 1
-
-                        if TeleportIndex > #TeleportPoints then
-                            TeleportIndex = 1
+            local count=0
+            for npcHum in pairs(HSNPCs) do
+                local npc=npcHum.Parent
+                if npc and npc:IsA("Model") and npc:IsDescendantOf(workspace) and npcHum.Health>0 then
+                    local isPlayer=false
+                    for _,playerChar in ipairs(characters) do
+                        if npc==playerChar or npc:IsDescendantOf(playerChar) or playerChar:IsDescendantOf(npc) then
+                            isPlayer=true
+                            break
                         end
-
-                        UpdateTeleportStatus()
-
-                        -- Intervalo entre os teletransportes
-                        task.wait(TeleportDelay)
-
-                    else
-                        task.wait(1)
                     end
-
+                    local npcRoot=npc:FindFirstChild("HumanoidRootPart") or npc.PrimaryPart
+                    if not isPlayer and npcRoot and npcRoot:IsA("BasePart") and (root.Position-npcRoot.Position).Magnitude<=state.Range then
+                        if action=="Count" then
+                            count=count+1
+                        else
+                            -- Prévia local do comportamento antigo. Não confirma dano no servidor.
+                            local ok=pcall(function() npcHum.Health=0 end)
+                            if ok and npcHum.Health<=0 then count=count+1 end
+                        end
+                    end
                 end
-
-                TeleportLoopEnabled = false
-
-                if TeleportButton and TeleportButton.Parent then
-                    TeleportButton.Text = "♡ LOOP TP: DESATIVADO"
-                end
-
-                UpdateTeleportStatus()
-
+            end
+            return true,count,action=="Count" and "NPCs encontrados (local)" or "NPCs processados (prévia local)","local"
+        end
+        local function request(action)
+            local remote=game:GetService("ReplicatedStorage"):FindFirstChild("CB_NPCControl")
+            if not remote then return localPreview(action) end
+            if not remote:IsA("RemoteFunction") then return false,0,"Serviço incompatível","server" end
+            local ok,accepted,count,message=pcall(function() return remote:InvokeServer(action,state.Range) end)
+            if not ok then return false,0,"Servidor indisponível","server" end
+            return accepted==true,tonumber(count) or 0,tostring(message or ""),"server"
+        end
+        local function addCount(count,mode)
+            if mode=="local" then state.LocalTotal=state.LocalTotal+count
+            else state.ServerTotal=state.ServerTotal+count end
+            state.Count.Text="Servidor: "..state.ServerTotal.." | Local: "..state.LocalTotal
+        end
+        local function single(action)
+            if state.Busy or state.Active then return end
+            state.Busy=true
+            task.spawn(function()
+                local ok,count,message,mode=request(action)
+                state.Busy=false
+                if state.Closed then return end
+                if ok and action=="Kill" then addCount(count,mode) end
+                state.Status.Text=message..(ok and ": "..count or "")
             end)
-
         end
-    )
-
-    --==============================================================
-    -- LIMPAR POSIÇÕES
-    --==============================================================
-
-    Button(
-        TeleportSection,
-        "⌫ LIMPAR POSIÇÕES",
-        function()
-
-            TeleportLoopEnabled = false
-
-            if TeleportButton then
-                TeleportButton.Text = "♡ LOOP TP: DESATIVADO"
+        Button(control,"Procurar NPCs",function() single("Count") end)
+        Button(control,"Kill todos NPCs",function() single("Kill") end)
+        state.LoopButton=Button(control,"Loop Kill [OFF]",function()
+            if state.Active then
+                state.Active=false
+                state.Token=state.Token+1
+                state.Status.Text="Loop parado"
+                refresh()
+                return
             end
-
-            for _, point in ipairs(TeleportPoints) do
-
-                if point.Marker and point.Marker.Parent then
-                    point.Marker:Destroy()
+            if state.Busy then return end
+            state.Active=true
+            state.Token=state.Token+1
+            local token=state.Token
+            refresh()
+            task.spawn(function()
+                while Gui.Parent and state.Active and token==state.Token do
+                    state.Busy=true
+                    local ok,count,message,mode=request("Kill")
+                    state.Busy=false
+                    if state.Closed or token~=state.Token then break end
+                    if ok then
+                        addCount(count,mode)
+                        state.Status.Text="Loop • "..message..": "..count
+                    else
+                        state.Status.Text=message
+                        if message~="Aguarde o intervalo" and message~="Personagem indisponível" then
+                            state.Active=false
+                            refresh()
+                            break
+                        end
+                    end
+                    task.wait(state.Delay/1000)
                 end
+            end)
+        end)
+        Gui.Destroying:Connect(function()
+            state.Closed=true
+            state.Active=false
+            state.Token=state.Token+1
+        end)
+    end
 
+-- AUTO FARM por pontos da rota | independente do Kill NPC e das armas
+    HubUI.Route={Points={},Arrival=nil,Visited={},Active=false,Finished=false,Repeat=false,Ordered=false,Interval=5,Marking=false,Special=nil,Token=0,Closed=false}
+    do
+        local state=HubUI.Route
+        local route=Section(HubUI.FarmPage,"Rota de farm","Adicione pontos em sequência e marque a chegada.")
+        local control=Section(HubUI.FarmPage,"Controle da rota","Percurso a pé, com procura de caminho se houver obstáculos.")
+        local special=Section(HubUI.FarmPage,"Especial automático","Opcional: botão do seu jogo com evento CB_FarmSpecial.")
+        route.LayoutOrder=0
+        control.LayoutOrder=1
+        special.LayoutOrder=2
+        HubUI.FarmRoute=route
+        HubUI.FarmControl=control
+        HubUI.FarmSpecial=special
+        state.Status=Label(route,"Nenhum ponto marcado.",44)
+        state.Status.TextYAlignment=Enum.TextYAlignment.Top
+        state.Progress=Label(control,"Parado",40)
+        state.SpecialStatus=Label(special,"Especial: não marcado",34)
+        function state.refresh()
+            if state.Closed then return end
+            local root=GetRoot()
+            local lines={"Pontos: "..#state.Points}
+            for i,pos in ipairs(state.Points) do
+                local dist=root and tostring(math.floor((root.Position-pos).Magnitude)).." studs" or "—"
+                table.insert(lines,"Ponto "..i.." • "..dist..(state.Visited[i] and " • concluído" or ""))
             end
-
-            TeleportPoints = {}
-            TeleportIndex = 1
-
-            UpdateTeleportStatus()
-
-            TeleportStatus.Text = "TODAS AS POSIÇÕES FORAM LIMPARAS"
-
+            if state.Arrival then
+                table.insert(lines,"Chegada: "..(root and math.floor((root.Position-state.Arrival).Magnitude).." studs" or "marcada"))
+            else table.insert(lines,"Chegada: não marcada") end
+            state.Status.Text=table.concat(lines,"\n")
+            state.Status.Size=UDim2.new(1,0,0,math.max(44,#lines*18+8))
+            if state.StartButton then state.StartButton.Text=state.Active and "Farm [ON] • Parar" or "Farm [OFF] • Iniciar" end
+            if state.RepeatButton then state.RepeatButton.Text=state.Repeat and "Repetir rota [ON]" or "Repetir rota [OFF]" end
+            if state.OrderButton then state.OrderButton.Text=state.Ordered and "Ordem: pontos marcados" or "Ordem: mais próximo" end
         end
-    )
-
-    UpdateTeleportStatus()
-
-
-    --==============================================================
-    -- ABA 1 | KILL NPC
-    --==============================================================
-
-    local KillSection = Section(
-        KillPage,
-        "☠  KILL NPC",
-        "Busca NPCs próximos e executa o processamento dentro do alcance definido."
-    )
-
-    local KillRangeInput = Input(
-        KillSection,
-        "ALCANCE ENTRE 5 E 300",
-        "50"
-    )
-
-    local KillStatus = Label(KillSection, "MODO: AGUARDANDO", 38)
-    KillStatus.TextColor3 = C.PinkSoft
-
-    local LoopKillEnabled = false
-    local LoopKillDelay = 0.25
-
-    local function FindNPCs(range)
-        local character = Player.Character
-        local playerRoot = character and character:FindFirstChild("HumanoidRootPart")
-
-        if not playerRoot then
-            return nil, "PERSONAGEM NÃO ENCONTRADO"
-        end
-
-        local targets = {}
-
-        for _, object in ipairs(workspace:GetDescendants()) do
-            if object:IsA("Model") and object ~= character then
-                local isPlayer = Players:GetPlayerFromCharacter(object)
-                local humanoid = object:FindFirstChildOfClass("Humanoid")
-                local root = object:FindFirstChild("HumanoidRootPart")
-
-                if not isPlayer and humanoid and root and humanoid.Health > 0 then
-                    local distance = (playerRoot.Position - root.Position).Magnitude
-
-                    if distance <= range then
-                        table.insert(targets, object)
+        function state.setControls(enabled)
+            if enabled and not state.Controls then
+                local ps=Player:FindFirstChild("PlayerScripts")
+                local module=ps and ps:FindFirstChild("PlayerModule")
+                if module and module:IsA("ModuleScript") then
+                    local ok,controls=pcall(function() return require(module):GetControls() end)
+                    if ok and controls and state.Active and not state.Closed then
+                        if pcall(function() controls:Disable() end) then state.Controls=controls end
                     end
                 end
+            elseif not enabled and state.Controls then
+                pcall(function() state.Controls:Enable() end)
+                state.Controls=nil
             end
         end
-
-        return targets
+        function state.stop()
+            local wasActive=state.Active
+            state.Active=false
+            state.Token=state.Token+1
+            if wasActive then
+                local root=GetRoot()
+                local hum=root and root.Parent:FindFirstChildOfClass("Humanoid")
+                if hum then hum:MoveTo(root.Position) end
+            end
+            state.setControls(false)
+            if not state.Closed then state.Progress.Text="Farm parado"; state.refresh() end
+        end
+        Button(route,"＋ Adicionar ponto",function()
+            if state.Active then return end
+            local root=GetRoot()
+            if root and #state.Points<60 then table.insert(state.Points,root.Position); state.refresh() end
+        end)
+        Button(route,"↶ Remover último ponto",function()
+            if state.Active then return end
+            table.remove(state.Points)
+            state.refresh()
+        end)
+        Button(route,"⚑ Marcar chegada final",function()
+            if state.Active then return end
+            local root=GetRoot()
+            if root then state.Arrival=root.Position; state.refresh() end
+        end)
+        Button(route,"Limpar rota",function()
+            state.stop()
+            state.Points={}
+            state.Visited={}
+            state.Arrival=nil
+            state.Finished=false
+            state.refresh()
+        end)
+        state.IntervalSlider=Movement.slider(special,"Intervalo (segundos)",1,60,state.Interval,function(value) state.Interval=value end,HubUI.FarmPage)
+        Button(special,"Marcar botão especial",function()
+            state.Marking=true
+            state.SpecialStatus.Text="Minimize o hub e toque no botão do jogo."
+        end)
+        Button(special,"Cancelar / remover especial",function()
+            state.Marking=false
+            state.Special=nil
+            state.SpecialStatus.Text="Especial: não marcado"
+        end)
+        state.MarkConnection=UIS.InputBegan:Connect(function(input)
+            if not state.Marking or (input.UserInputType~=Enum.UserInputType.MouseButton1 and input.UserInputType~=Enum.UserInputType.Touch) then return end
+            if Main.Visible and Gui.Enabled then
+                local p=Main.AbsolutePosition
+                local size=Main.AbsoluteSize
+                if input.Position.X>=p.X and input.Position.X<=p.X+size.X and input.Position.Y>=p.Y and input.Position.Y<=p.Y+size.Y then return end
+            end
+            for _,object in ipairs(PlayerGui:GetGuiObjectsAtPosition(input.Position.X,input.Position.Y)) do
+                if object:IsA("GuiButton") and not object:IsDescendantOf(Gui) then
+                    local event=object:FindFirstChild("CB_FarmSpecial")
+                    if event and event:IsA("BindableEvent") then
+                        state.Special=event
+                        state.Marking=false
+                        state.SpecialStatus.Text="Especial: "..object.Name
+                    else
+                        state.SpecialStatus.Text="O botão precisa do BindableEvent CB_FarmSpecial."
+                    end
+                    return
+                end
+            end
+        end)
+        state.OrderButton=Button(control,"Ordem: mais próximo",function() if not state.Active then state.Ordered=not state.Ordered; state.refresh() end end)
+        state.RepeatButton=Button(control,"Repetir rota [OFF]",function()
+            state.Repeat=not state.Repeat
+            if state.Repeat and state.Active and state.Finished then
+                state.Finished=false
+                state.Visited={}
+                state.setControls(true)
+            end
+            state.refresh()
+        end)
+        state.StartButton=Button(control,"Farm [OFF] • Iniciar",function()
+            if state.Active then state.stop(); return end
+            if #state.Points==0 or not state.Arrival then state.Progress.Text="Marque os pontos e a chegada antes de iniciar."; return end
+            if not GetRoot() then state.Progress.Text="Personagem indisponível"; return end
+            if HubUI.TP and HubUI.TP.Active then HubUI.TP.stop("Farm iniciado") end
+            if FlyEnabled then StopFly() end
+            state.Visited={}
+            state.Finished=false
+            state.Active=true
+            state.Token=state.Token+1
+            local token=state.Token
+            state.refresh()
+            task.spawn(function()
+                state.setControls(true)
+                local nextSpecial=0
+                local lastTarget,lastPlan,waypoints,index=nil,0,nil,1
+                local previousChar=nil
+                while Gui.Parent and state.Active and token==state.Token do
+                    local root=GetRoot()
+                    local char=root and root.Parent
+                    local hum=char and char:FindFirstChildOfClass("Humanoid")
+                    if root and hum and hum.Health>0 then
+                        if previousChar~=char then
+                            previousChar=char
+                            state.Visited={}
+                            state.Finished=false
+                            lastTarget=nil
+                            state.setControls(true)
+                        end
+                        local goal,pick
+                        local best=math.huge
+                        for i,pos in ipairs(state.Points) do
+                            if not state.Visited[i] then
+                                local dist=(root.Position-pos).Magnitude
+                                if state.Ordered or dist<best then goal,pick,best=pos,i,dist end
+                                if state.Ordered then break end
+                            end
+                        end
+                        goal=goal or state.Arrival
+                        if (goal-root.Position).Magnitude<=4 then
+                            if pick then state.Visited[pick]=true
+                            else
+                                if not state.Finished then hum:MoveTo(root.Position) end
+                                state.Finished=true
+                                if state.Repeat then
+                                    state.Visited={}
+                                    state.Finished=false
+                                else state.setControls(false) end
+                            end
+                            waypoints=nil
+                        elseif not state.Finished then
+                            local params=RaycastParams.new()
+                            params.FilterType=Enum.RaycastFilterType.Exclude
+                            params.FilterDescendantsInstances={char}
+                            if not workspace:Raycast(root.Position,goal-root.Position,params) then
+                                hum:MoveTo(goal)
+                                waypoints=nil
+                            else
+                                if goal~=lastTarget or os.clock()-lastPlan>2 then
+                                    lastTarget, lastPlan=goal,os.clock()
+                                    local path=game:GetService("PathfindingService"):CreatePath({AgentRadius=2,AgentHeight=5,AgentCanJump=true})
+                                    local ok=pcall(function() path:ComputeAsync(root.Position,goal) end)
+                                    if not state.Active or token~=state.Token or not Gui.Parent then path:Destroy(); break end
+                                    waypoints=ok and path.Status==Enum.PathStatus.Success and path:GetWaypoints() or nil
+                                    index=2
+                                    path:Destroy()
+                                end
+                                if waypoints and waypoints[index] then
+                                    local wp=waypoints[index]
+                                    if (wp.Position-root.Position).Magnitude<3 then index=index+1; wp=waypoints[index] end
+                                    if wp then
+                                        if wp.Action==Enum.PathWaypointAction.Jump then hum.Jump=true end
+                                        hum:MoveTo(wp.Position)
+                                    end
+                                end
+                            end
+                        end
+                        state.Progress.Text=state.Finished and "Rota concluída • aguardando especial" or (pick and "Indo ao ponto "..pick or "Indo à chegada")
+                        if state.Special and state.Special.Parent and os.clock()>=nextSpecial then
+                            nextSpecial=os.clock()+state.Interval
+                            state.Special:Fire()
+                        end
+                    else
+                        state.Progress.Text="Aguardando personagem"
+                    end
+                    state.refresh()
+                    task.wait(0.3)
+                end
+                if token==state.Token then state.setControls(false) end
+            end)
+        end)
+        Gui.Destroying:Connect(function()
+            state.Closed=true
+            state.stop()
+            if state.MarkConnection then state.MarkConnection:Disconnect() end
+        end)
+        state.refresh()
+        task.spawn(function()
+            while Gui.Parent and not state.Closed do
+                if HubUI.FarmPage.Visible and not state.Active then state.refresh() end
+                task.wait(0.6)
+            end
+        end)
     end
 
-    local function KillAllNPCs(range)
-        local targets, errorMessage = FindNPCs(range)
-
-        if not targets then
-            return 0, errorMessage
+-- TP POR VOO: percurso contínuo, sem CFrame de teleporte.
+    HubUI.TP={Points={},Speed=160,Delay=2,Repeat=true,Markers=true,Active=false,Paused=false,Index=1,Closed=false,Objects={}}
+    do
+        local state=HubUI.TP
+        local pointsSection=Section(HubUI.TPPage,"TP por voo","Marque posições e voe entre elas em ordem.")
+        local settings=Section(HubUI.TPPage,"Voo rápido e segurança","Velocidade máxima fixa: 160 studs/s. Reduz automaticamente perto dos pontos.")
+        settings.LayoutOrder=1
+        HubUI.TPPoints=pointsSection
+        HubUI.TPSettings=settings
+        state.Status=Label(pointsSection,"TP: parado",44)
+        state.Status.TextColor3=C.PinkSoft
+        state.List=Label(pointsSection,"Posições: 0",30)
+        state.List.TextYAlignment=Enum.TextYAlignment.Top
+        state.Folder=Instance.new("Folder")
+        state.Folder.Name="CB_FlightRouteMarkers"
+        state.Folder.Parent=workspace
+        function state.refresh()
+            if state.Closed then return end
+            local lines={"Posições: "..#state.Points}
+            local root=GetRoot()
+            for i,pos in ipairs(state.Points) do
+                local distance=root and math.floor((root.Position-pos).Magnitude).." studs" or "—"
+                table.insert(lines,"Ponto "..i.." • "..distance..(state.Active and i==state.Index and "  ← próximo" or ""))
+            end
+            state.List.Text=table.concat(lines,"\n")
+            state.List.Size=UDim2.new(1,0,0,math.max(30,18*#lines+5))
+            if state.StartButton then state.StartButton.Text=state.Active and "Voo TP [ON] • Parar" or "Voo TP [OFF] • Iniciar" end
+            if state.RepeatButton then state.RepeatButton.Text=state.Repeat and "Repetir percurso [ON]" or "Repetir percurso [OFF]" end
+            if state.MarkerButton then state.MarkerButton.Text=state.Markers and "Marcadores [ON]" or "Marcadores [OFF]" end
         end
-
-        local processed = 0
-
-        for _, npc in ipairs(targets) do
-            local humanoid = npc:FindFirstChildOfClass("Humanoid")
-
-            if humanoid and humanoid.Health > 0 then
-                humanoid.Health = 0
-                processed = processed + 1
+        function state.drawMarkers()
+            state.Folder:ClearAllChildren()
+            if not state.Markers then return end
+            for i,pos in ipairs(state.Points) do
+                local part=Instance.new("Part")
+                part.Name="Ponto_"..i
+                part.Size=Vector3.new(0.2,0.2,0.2)
+                part.Position=pos+Vector3.new(0,3,0)
+                part.Transparency=1
+                part.Anchored=true
+                part.CanCollide=false
+                part.CanTouch=false
+                part.CanQuery=false
+                part.Parent=state.Folder
+                local tag=Instance.new("BillboardGui")
+                tag.Size=UDim2.fromOffset(120,36)
+                tag.AlwaysOnTop=true
+                tag.Adornee=part
+                tag.Parent=part
+                local label=Instance.new("TextLabel")
+                label.BackgroundTransparency=1
+                label.Size=UDim2.fromScale(1,1)
+                label.Text="▼ PONTO "..i
+                label.TextSize=14
+                label.Font=Enum.Font.GothamBold
+                label.TextColor3=C.PinkLight
+                label.TextStrokeTransparency=0.25
+                label.Parent=tag
             end
         end
-
-        return processed
+        function state.setControls(disable)
+            if disable and not state.Controls then
+                local ps=Player:FindFirstChild("PlayerScripts")
+                local module=ps and ps:FindFirstChild("PlayerModule")
+                if module and module:IsA("ModuleScript") then
+                    local ok,controls=pcall(function() return require(module):GetControls() end)
+                    if ok and controls and state.Active and not state.Closed then
+                        if pcall(function() controls:Disable() end) then state.Controls=controls end
+                    end
+                end
+            elseif not disable and state.Controls then
+                pcall(function() state.Controls:Enable() end)
+                state.Controls=nil
+            end
+        end
+        function state.stop(reason)
+            local wasActive=state.Active
+            state.Active=false
+            state.Paused=false
+            if state.Connection then state.Connection:Disconnect(); state.Connection=nil end
+            for _,object in ipairs(state.Objects) do object:Destroy() end
+            state.Objects={}
+            if state.Root and state.Root.Parent and wasActive then
+                pcall(function() state.Root.AssemblyLinearVelocity=Vector3.zero end)
+            end
+            if state.Humanoid and state.Humanoid.Parent and state.OldRotate~=nil then
+                state.Humanoid.AutoRotate=state.OldRotate
+            end
+            state.Root=nil
+            state.Humanoid=nil
+            state.OldRotate=nil
+            state.Velocity=nil
+            state.setControls(false)
+            if not state.Closed then
+                state.Status.Text=reason or "TP: parado"
+                state.refresh()
+            end
+        end
+        function state.start()
+            if state.Active or #state.Points==0 then
+                if #state.Points==0 then state.Status.Text="Adicione pelo menos um ponto." end
+                return
+            end
+            local root=GetRoot()
+            local char=Player.Character
+            local hum=char and char:FindFirstChildOfClass("Humanoid")
+            if not root or not hum or hum.Health<=0 or root.Anchored or hum.SeatPart then
+                state.Status.Text="Personagem indisponível ou sentado."
+                return
+            end
+            if HubUI.Route.Active then HubUI.Route.stop() end
+            if FlyEnabled then StopFly() end
+            if NoclipEnabled then Movement.stopNoclip() end
+            state.Active=true
+            state.Paused=false
+            state.Index=1
+            state.Root=root
+            state.Humanoid=hum
+            state.OldRotate=hum.AutoRotate
+            hum.AutoRotate=false
+            local attach=Instance.new("Attachment")
+            attach.Name="CBRouteAttachment"
+            attach.Parent=root
+            local velocity=Instance.new("LinearVelocity")
+            velocity.Name="CBRouteVelocity"
+            velocity.Attachment0=attach
+            velocity.RelativeTo=Enum.ActuatorRelativeTo.World
+            velocity.VelocityConstraintMode=Enum.VelocityConstraintMode.Vector
+            velocity.MaxForce=1000000
+            velocity.VectorVelocity=Vector3.zero
+            velocity.Parent=root
+            local align=Instance.new("AlignOrientation")
+            align.Name="CBRouteOrientation"
+            align.Mode=Enum.OrientationAlignmentMode.OneAttachment
+            align.Attachment0=attach
+            align.MaxTorque=1000000
+            align.Responsiveness=15
+            align.CFrame=root.CFrame.Rotation
+            align.Parent=root
+            state.Objects={velocity,align,attach}
+            state.Velocity=velocity
+            local params=RaycastParams.new()
+            params.FilterType=Enum.RaycastFilterType.Exclude
+            params.FilterDescendantsInstances={char,state.Folder}
+            params.IgnoreWater=true
+            params.RespectCanCollide=true
+            params.CollisionGroup=root.CollisionGroup
+            local speed=0
+            local arrivalTime=nil
+            local lastUI=0
+            local progressIndex=0
+            local progressDistance=math.huge
+            local progressAt=os.clock()
+            local accel=140
+            state.Status.Text="Iniciando voo..."
+            state.refresh()
+            state.Connection=RunService.Heartbeat:Connect(function(dt)
+                if not state.Active then return end
+                if not Gui.Parent or Player.Character~=char or not root.Parent or hum.Health<=0 or hum.SeatPart or root.Anchored then
+                    state.stop("Voo encerrado: personagem indisponível")
+                    return
+                end
+                if state.Paused then
+                    velocity.VectorVelocity=Vector3.zero
+                    speed=0
+                    return
+                end
+                local goal=state.Points[state.Index]
+                if not goal then state.stop("Percurso concluído"); return end
+                local delta=goal-root.Position
+                local distance=delta.Magnitude
+                if distance<=2.4 or arrivalTime then
+                    velocity.VectorVelocity=Vector3.zero
+                    speed=0
+                    if not arrivalTime then
+                        arrivalTime=os.clock()
+                        state.Status.Text="Chegou ao ponto "..state.Index.." • aguardando"
+                        state.refresh()
+                    end
+                    if os.clock()-arrivalTime>=state.Delay then
+                        arrivalTime=nil
+                        if state.Index>=#state.Points then
+                            if state.Repeat then state.Index=1 else state.stop("Percurso concluído"); return end
+                        else state.Index=state.Index+1 end
+                        state.refresh()
+                    end
+                    return
+                end
+                if progressIndex~=state.Index or state.ResetProgress then
+                    progressIndex=state.Index
+                    progressDistance=math.huge
+                    progressAt=os.clock()
+                    state.ResetProgress=false
+                end
+                if distance<progressDistance-0.6 then
+                    progressDistance=distance
+                    progressAt=os.clock()
+                elseif os.clock()-progressAt>5 then
+                    velocity.VectorVelocity=Vector3.zero
+                    root.AssemblyLinearVelocity=Vector3.zero
+                    speed=0
+                    state.Paused=true
+                    state.Status.Text="Sem progresso • voo pausado. Verifique o caminho."
+                    return
+                end
+                local direction=delta.Unit
+                local desired=math.min(state.Speed,math.sqrt(2*accel*math.max(distance-2,0)))
+                local step=accel*math.min(dt,0.1)
+                speed=math.clamp(desired,speed-step,speed+step)
+                local measured=root.AssemblyLinearVelocity.Magnitude
+                local checkSpeed=math.max(speed,measured)
+                local brakingDistance=checkSpeed*checkSpeed/(2*accel)
+                local lookAhead=math.min(distance,math.max(6,brakingDistance+checkSpeed*0.15+3))
+                local bodySize=Vector3.new(math.max(3.5,root.Size.X+1),math.max(4,root.Size.Y),math.max(3,root.Size.Z+1))
+                local ok,hit=pcall(function()
+                    return workspace:Blockcast(root.CFrame+Vector3.new(0,0.55,0),bodySize,direction*lookAhead,params)
+                end)
+                if not ok or hit then
+                    velocity.VectorVelocity=Vector3.zero
+                    root.AssemblyLinearVelocity=Vector3.zero
+                    speed=0
+                    state.Paused=true
+                    state.Status.Text=ok and "Obstáculo à frente • voo pausado" or "Verificação de colisão indisponível • voo pausado"
+                    return
+                end
+                velocity.VectorVelocity=direction*speed
+                local flat=Vector3.new(direction.X,0,direction.Z)
+                if flat.Magnitude>0.001 then align.CFrame=CFrame.lookAt(Vector3.zero,flat.Unit) end
+                if os.clock()-lastUI>=0.3 then
+                    lastUI=os.clock()
+                    state.Status.Text="Voando ao ponto "..state.Index.." • "..math.floor(distance).." studs"
+                    state.refresh()
+                end
+            end)
+            task.spawn(function() if state.Active then state.setControls(true) end end)
+        end
+        Button(pointsSection,"＋ Adicionar posição",function()
+            if state.Active then return end
+            local root=GetRoot()
+            if root and #state.Points<60 then table.insert(state.Points,root.Position); state.drawMarkers(); state.refresh() end
+        end)
+        Button(pointsSection,"↶ Remover última posição",function()
+            if state.Active then return end
+            if #state.Points>0 then table.remove(state.Points) end
+            state.drawMarkers()
+            state.refresh()
+        end)
+        Button(pointsSection,"Limpar posições",function()
+            state.stop()
+            state.Points={}
+            state.Index=1
+            state.drawMarkers()
+            state.refresh()
+        end)
+        state.StartButton=Button(pointsSection,"Voo TP [OFF] • Iniciar",function()
+            if state.Active then state.stop() else state.start() end
+        end)
+        Button(pointsSection,"Retomar voo pausado",function()
+            if state.Active and state.Paused then state.ResetProgress=true; state.Paused=false; state.Status.Text="Verificando caminho..." end
+        end)
+        state.DelaySlider=Movement.slider(settings,"Pausa no ponto (s)",0,60,state.Delay,function(value) state.Delay=value end,HubUI.TPPage)
+        state.RepeatButton=Button(settings,"Repetir percurso [ON]",function() state.Repeat=not state.Repeat; state.refresh() end)
+        state.MarkerButton=Button(settings,"Marcadores [ON]",function() state.Markers=not state.Markers; state.drawMarkers(); state.refresh() end)
+        state.refresh()
+        task.spawn(function()
+            while Gui.Parent and not state.Closed do
+                if HubUI.TPPage.Visible and not state.Active then state.refresh() end
+                task.wait(0.6)
+            end
+        end)
+        Gui.Destroying:Connect(function()
+            state.Closed=true
+            state.stop()
+            state.Folder:Destroy()
+        end)
     end
 
-    Button(KillSection, "⌕  PROCURAR NPCs", function()
-        local range = tonumber(KillRangeInput.Text)
-
-        if not range or range < 5 or range > 300 then
-            SetStatus(KillStatus, "ALCANCE INVÁLIDO (5–300)", C.Red)
-            return
-        end
-
-        local targets, err = FindNPCs(range)
-
-        if not targets then
-            SetStatus(KillStatus, err, C.Red)
-            return
-        end
-
-        SetStatus(KillStatus, "NPCs ENCONTRADOS: " .. #targets, C.Green)
-    end)
-
-    Button(KillSection, "☠  KILL TODOS NPCs", function()
-        local range = tonumber(KillRangeInput.Text)
-
-        if not range or range < 5 or range > 300 then
-            SetStatus(KillStatus, "ALCANCE INVÁLIDO (5–300)", C.Red)
-            return
-        end
-
-        local count, err = KillAllNPCs(range)
-
-        if err then
-            SetStatus(KillStatus, err, C.Red)
-            return
-        end
-
-        SetStatus(KillStatus, "NPCs PROCESSADOS: " .. count, C.Green)
-    end)
-
-    local LoopButton
-
-    LoopButton = Button(KillSection, "♡  LOOP KILL: DESATIVADO", function()
-        LoopKillEnabled = not LoopKillEnabled
-
-        LoopButton.Text = LoopKillEnabled
-            and "♥  LOOP KILL: ATIVADO"
-            or "♡  LOOP KILL: DESATIVADO"
-
-        SetStatus(
-            KillStatus,
-            LoopKillEnabled and "LOOP KILL: ATIVADO" or "LOOP KILL: DESATIVADO",
-            LoopKillEnabled and C.Green or C.PinkSoft
-        )
-    end)
---==============================================================
 -- ♡ CHARLINN E BELLA | ARCOS ROSA
 --==============================================================
 
@@ -3005,387 +3469,6 @@ Player.CharacterAdded:Connect(function()
     end
 end)
     --==============================================================
-    -- ABA 2 | AUTO FARME
-    --==============================================================
-
-    local RouteSection = Section(
-        FarmPage,
-        "01 — ROTA DE FARM",
-        "Marque os pontos do percurso e defina onde o personagem deverá finalizar."
-    )
-
-    local FarmStatus = Label(RouteSection, "NENHUM PONTO MARCADO.", 58)
-    FarmStatus.TextYAlignment = Enum.TextYAlignment.Top
-
-    local SpecialSection = Section(
-        FarmPage,
-        "02 — ESPECIAL AUTOMÁTICO",
-        "Marque um botão do jogo e configure o intervalo de ativação."
-    )
-
-    local SpecialStatus = Label(SpecialSection, "ESPECIAL: NÃO MARCADO", 34)
-    SpecialStatus.TextColor3 = C.PinkSoft
-
-    local SpecialIntervalBox = Input(
-        SpecialSection,
-        "INTERVALO EM SEGUNDOS",
-        "5"
-    )
-
-    local ControlSection = Section(
-        FarmPage,
-        "03 — CONTROLE DO FARM",
-        "Inicie, interrompa ou limpe a configuração da rota."
-    )
-
-    local FarmPoints = {}
-    local FarmVisited = {}
-    local FarmLoopAtivo = false
-    local FarmArrivalPosition = nil
-    local FarmFinished = false
-
-    local SpecialButton = nil
-    local WaitingSpecialButton = false
-    local SpecialInterval = 5
-    local SpecialLoopAtivo = false
-
-
-    local function UpdateFarmStatus()
-        local root = GetRoot()
-        local text = "PONTOS DE FARM: " .. #FarmPoints .. "\n"
-
-        if not root then
-            FarmStatus.Text = text .. "Personagem não encontrado."
-            return
-        end
-
-        for i, point in ipairs(FarmPoints) do
-            local distance = (root.Position - point).Magnitude
-            local status = FarmVisited[i] and "CONCLUÍDO" or "PENDENTE"
-
-            text = text .. "\nPonto " .. i .. " | "
-                .. math.floor(distance) .. " studs | " .. status
-        end
-
-        if FarmArrivalPosition then
-            local distance = (root.Position - FarmArrivalPosition).Magnitude
-
-            text = text .. "\n\nCHEGADA FINAL: "
-                .. math.floor(distance) .. " studs"
-        end
-
-        if FarmFinished then
-            text = text .. "\n\nROTA CONCLUÍDA — AGUARDANDO"
-        end
-
-        FarmStatus.Text = text
-        FarmStatus.Size = UDim2.new(
-            1,
-            0,
-            0,
-            math.max(58, 40 + #FarmPoints * 20)
-        )
-    end
-
-    Button(RouteSection, "＋  ADICIONAR PONTO DE FARM", function()
-        if FarmLoopAtivo then
-            return
-        end
-
-        local root = GetRoot()
-
-        if not root then
-            FarmStatus.Text = "PERSONAGEM NÃO ENCONTRADO"
-            return
-        end
-
-        table.insert(FarmPoints, root.Position)
-        UpdateFarmStatus()
-    end)
-
-    Button(RouteSection, "⚑  MARCAR CHEGADA FINAL", function()
-        if FarmLoopAtivo then
-            return
-        end
-
-        local root = GetRoot()
-
-        if not root then
-            FarmStatus.Text = "PERSONAGEM NÃO ENCONTRADO"
-            return
-        end
-
-        FarmArrivalPosition = root.Position
-        UpdateFarmStatus()
-    end)
-
-    --==============================================================
-    -- ESPECIAL AUTOMÁTICO
-    --==============================================================
-
-    Button(SpecialSection, "SALVAR INTERVALO", function()
-        local value = tonumber(SpecialIntervalBox.Text)
-
-        if value and value >= 1 and value <= 3600 then
-            SpecialInterval = value
-
-            SpecialStatus.Text = "INTERVALO DEFINIDO: "
-                .. SpecialInterval .. " SEGUNDOS"
-        else
-            SpecialStatus.Text = "DIGITE UM NÚMERO VÁLIDO (1–3600)"
-        end
-    end)
-
-    Button(SpecialSection, "MARCAR BOTÃO ESPECIAL", function()
-        WaitingSpecialButton = true
-        SpecialStatus.Text = "TOQUE NO BOTÃO DO JOGO QUE DESEJA MARCAR"
-    end)
-
-    Button(SpecialSection, "CANCELAR MARCAÇÃO", function()
-        WaitingSpecialButton = false
-        SpecialStatus.Text = "MARCAÇÃO CANCELADA"
-    end)
-
-    Button(SpecialSection, "REMOVER BOTÃO MARCADO", function()
-        WaitingSpecialButton = false
-        SpecialButton = nil
-        SpecialStatus.Text = "ESPECIAL: NÃO MARCADO"
-    end)
-
-    UIS.InputBegan:Connect(function(input, gameProcessed)
-        if not WaitingSpecialButton then
-            return
-        end
-
-        if input.UserInputType ~= Enum.UserInputType.MouseButton1
-            and input.UserInputType ~= Enum.UserInputType.Touch then
-            return
-        end
-
-        local position = input.Position
-        local objects = PlayerGui:GetGuiObjectsAtPosition(
-            position.X,
-            position.Y
-        )
-
-        for _, object in ipairs(objects) do
-            if (object:IsA("ImageButton") or object:IsA("TextButton"))
-                and not object:IsDescendantOf(Gui) then
-
-                SpecialButton = object
-                WaitingSpecialButton = false
-
-                SpecialStatus.Text = "ESPECIAL MARCADO: " .. object.Name
-                return
-            end
-        end
-
-        SpecialStatus.Text = "NÃO ENCONTREI O BOTÃO. TENTE NOVAMENTE."
-    end)
-
-    local function StartSpecialLoop()
-        if SpecialLoopAtivo then
-            return
-        end
-
-        SpecialLoopAtivo = true
-
-        task.spawn(function()
-            while SpecialLoopAtivo and FarmLoopAtivo do
-                if SpecialButton and SpecialButton.Parent
-                    and SpecialButton:IsA("GuiButton")
-                    and SpecialButton.Visible
-                    and SpecialButton.Active then
-
-                    pcall(function()
-                        SpecialButton:Activate()
-                    end)
-                end
-
-                task.wait(SpecialInterval)
-            end
-
-            SpecialLoopAtivo = false
-        end)
-    end
-
-    --==============================================================
-    -- CONTROLE DO FARM
-    --==============================================================
-
-    Button(ControlSection, "▶  INICIAR FARM LOOP", function()
-        if FarmLoopAtivo then
-            return
-        end
-
-        if #FarmPoints == 0 then
-            FarmStatus.Text = "MARQUE OS PONTOS DE FARM PRIMEIRO!"
-            return
-        end
-
-        if not FarmArrivalPosition then
-            FarmStatus.Text = "MARQUE O PONTO DE CHEGADA!"
-            return
-        end
-
-        local root = GetRoot()
-
-        if not root then
-            FarmStatus.Text = "PERSONAGEM NÃO ENCONTRADO"
-            return
-        end
-
-        FarmVisited = {}
-        FarmFinished = false
-        FarmLoopAtivo = true
-
-        StartSpecialLoop()
-
-        local nearestDistance = math.huge
-
-        for _, point in ipairs(FarmPoints) do
-            local distance = (root.Position - point).Magnitude
-
-            if distance < nearestDistance then
-                nearestDistance = distance
-            end
-        end
-
-        if (root.Position - FarmArrivalPosition).Magnitude < nearestDistance then
-            FarmFinished = true
-        end
-
-        task.spawn(function()
-            while FarmLoopAtivo do
-                local currentRoot = GetRoot()
-
-                if currentRoot then
-                    local character = currentRoot.Parent
-                    local humanoid = character
-                        and character:FindFirstChildOfClass("Humanoid")
-
-                    if humanoid and humanoid.Health > 0 then
-                        local arrivalDistance =
-                            (currentRoot.Position - FarmArrivalPosition).Magnitude
-
-                        if FarmFinished then
-                            if arrivalDistance > 4 then
-                                humanoid:MoveTo(FarmArrivalPosition)
-                            end
-                        else
-                            local nearestIndex = nil
-                            local nearest = math.huge
-
-                            for i, point in ipairs(FarmPoints) do
-                                if not FarmVisited[i] then
-                                    local distance =
-                                        (currentRoot.Position - point).Magnitude
-
-                                    if distance < nearest then
-                                        nearest = distance
-                                        nearestIndex = i
-                                    end
-                                end
-                            end
-
-                            if nearestIndex then
-                                if nearest <= 4 then
-                                    FarmVisited[nearestIndex] = true
-                                else
-                                    humanoid:MoveTo(FarmPoints[nearestIndex])
-                                end
-                            else
-                                if arrivalDistance <= 4 then
-                                    FarmFinished = true
-                                else
-                                    humanoid:MoveTo(FarmArrivalPosition)
-                                end
-                            end
-                        end
-                    end
-                end
-
-                UpdateFarmStatus()
-                task.wait(0.5)
-            end
-        end)
-    end)
-
-    Button(ControlSection, "■  PARAR FARM LOOP", function()
-        FarmLoopAtivo = false
-        SpecialLoopAtivo = false
-
-        local root = GetRoot()
-
-        if root then
-            local humanoid = root.Parent:FindFirstChildOfClass("Humanoid")
-
-            if humanoid then
-                humanoid:MoveTo(root.Position)
-            end
-        end
-
-        UpdateFarmStatus()
-    end)
-
-    Button(ControlSection, "⌫  LIMPAR TODOS OS PONTOS", function()
-        FarmLoopAtivo = false
-        SpecialLoopAtivo = false
-
-        FarmPoints = {}
-        FarmVisited = {}
-        FarmArrivalPosition = nil
-        FarmFinished = false
-
-        UpdateFarmStatus()
-    end)
-
-    --==============================================================
-    -- LOOP DE ATUALIZAÇÃO
-    --==============================================================
-
-    task.spawn(function()
-        while Gui.Parent do
-            if LoopKillEnabled then
-                local range = tonumber(KillRangeInput.Text)
-
-                if range and range >= 5 and range <= 300 then
-                    local count, err = KillAllNPCs(range)
-
-                    if err then
-                        SetStatus(KillStatus, err, C.Red)
-                    else
-                        SetStatus(
-                            KillStatus,
-                            "LOOP KILL | PROCESSADOS: " .. count,
-                            C.Green
-                        )
-                    end
-                else
-                    SetStatus(KillStatus, "ALCANCE INVÁLIDO (5–300)", C.Red)
-                end
-            end
-
-            UpdateFarmStatus()
-            task.wait(LoopKillDelay)
-        end
-    end)
-
-    --==============================================================
-    -- RESPAWN
-    --==============================================================
-
-    Player.CharacterAdded:Connect(function()
-        if FarmLoopAtivo then
-            FarmVisited = {}
-            FarmFinished = false
-        end
-
-        task.wait(1)
-        UpdateFarmStatus()
-    end)
-
-    --==============================================================
     -- MINIMIZAR E REABRIR COM CORAÇÃO
     --==============================================================
 
@@ -3433,43 +3516,83 @@ end)
 
     Close.MouseButton1Click:Connect(function()
     if AutoSave then AutoSave.save() end
-    LoopKillEnabled = false
-    FarmLoopAtivo = false
-    TeleportLoopEnabled = false
     StopAllUtils()
     StopESP()
     StopHS()
 
-    SpecialLoopAtivo = false
-    WaitingSpecialButton = false
-
     Gui:Destroy()
 end)
 
-    TeleportLoopEnabled = false
-
-    for _, point in ipairs(TeleportPoints) do
-        if point.Marker and point.Marker.Parent then
-            point.Marker:Destroy()
+    -- STREAM MODE | ocultação manual da interface visível
+    -- Não detecta gravadores e não interfere com a captura de tela.
+    HubUI.StreamMode={Active=false,Touches={},Ticket=0,Connections={}}
+    do
+        local state=HubUI.StreamMode
+        local section=Section(HubUI.ConfigPage,"Stream Mode","Oculta o painel e o botão flutuante da própria tela. Não altera o gravador.")
+        section.LayoutOrder=-95
+        Label(section,"PC: F8 para ocultar ou reabrir. Celular: segure três dedos na tela por 1 segundo para voltar.",47)
+        function state.set(value)
+            if not Gui.Parent then return end
+            state.Active=value==true
+            state.Ticket=state.Ticket+1
+            table.clear(state.Touches)
+            state.Button.Text=state.Active and "Stream Mode [ON]" or "Stream Mode [OFF]"
+            Gui.Enabled=not state.Active
         end
+        state.Button=Button(section,"Stream Mode [OFF]",function() state.set(not state.Active) end)
+        table.insert(state.Connections,UIS.InputBegan:Connect(function(input,processed)
+            if input.KeyCode~=Enum.KeyCode.F8 or UIS:GetFocusedTextBox() or not Gui.Parent then return end
+            if processed and not state.Active then return end
+            if HSTargetMode.BindWaiting and not state.Active then return end
+            state.set(not state.Active)
+        end))
+        local function touchCount()
+            local n=0
+            for _ in pairs(state.Touches) do n=n+1 end
+            return n
+        end
+        table.insert(state.Connections,UIS.TouchStarted:Connect(function(input)
+            if not state.Active then return end
+            state.Touches[input]=true
+            if touchCount()==3 then
+                state.Ticket=state.Ticket+1
+                local ticket=state.Ticket
+                task.delay(1,function()
+                    if Gui.Parent and state.Active and ticket==state.Ticket and touchCount()>=3 then
+                        state.set(false)
+                    end
+                end)
+            end
+        end))
+        table.insert(state.Connections,UIS.TouchEnded:Connect(function(input)
+            state.Touches[input]=nil
+            if touchCount()<3 then state.Ticket=state.Ticket+1 end
+        end))
+        Gui.Destroying:Connect(function()
+            state.Ticket=state.Ticket+1
+            for _,connection in ipairs(state.Connections) do connection:Disconnect() end
+            table.clear(state.Connections)
+            table.clear(state.Touches)
+        end)
     end
 
-    TeleportPoints = {}
     -- SALVAMENTO AUTOMATICO (armazenamento local, quando disponivel)
-    HubUI.Settings = {Theme = "Verde", Size = 1, Opacity = 0}
+    HubUI.Settings = {Theme = "Rosa", Size = 1, Opacity = 0}
     HubUI.Palettes = {
-        Verde = {Color3.fromRGB(35,104,73),Color3.fromRGB(91,225,148),Color3.fromRGB(164,236,194)},
+        Rosa = {Color3.fromRGB(112,22,72),Color3.fromRGB(255,65,177),Color3.fromRGB(255,188,230)},
+        Verde = {Color3.fromRGB(22,78,66),Color3.fromRGB(76,255,190),Color3.fromRGB(182,255,232)},
         Azul = {Color3.fromRGB(35,83,122),Color3.fromRGB(100,190,255),Color3.fromRGB(180,218,255)},
-        Violeta = {Color3.fromRGB(93,53,132),Color3.fromRGB(192,140,255),Color3.fromRGB(223,198,255)}
+        Violeta = {Color3.fromRGB(70,38,115),Color3.fromRGB(203,153,255),Color3.fromRGB(232,211,255)},
+        Vermelho = {Color3.fromRGB(105,34,52),Color3.fromRGB(255,91,122),Color3.fromRGB(255,202,213)}
     }
     function HubUI.applyStyle()
-        local nextColor = HubUI.Palettes[HubUI.Settings.Theme] or HubUI.Palettes.Verde
+        local nextColor = HubUI.Palettes[HubUI.Settings.Theme] or HubUI.Palettes.Rosa
         local former = {C.Pink,C.PinkLight,C.PinkSoft}
         for _, object in ipairs(Gui:GetDescendants()) do
             local props = {}
             if object:IsA("GuiObject") then
                 props = {"BackgroundColor3"}
-                if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then table.insert(props, "TextColor3") end
+                if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then table.insert(props, "TextColor3"); table.insert(props, "TextStrokeColor3") end
                 if object:IsA("ScrollingFrame") then table.insert(props, "ScrollBarImageColor3") end
                 if object == Main or object == Header or object == TabBar or object:IsA("ScrollingFrame") or (object:IsA("Frame") and string.sub(object.Name,1,8) == "Section_") then
                     object.BackgroundTransparency = HubUI.Settings.Opacity
@@ -3491,8 +3614,8 @@ end)
     ;(function()
         local section = Section(HubUI.ConfigPage, "Personalização", "Ajuste o painel sem alterar as funções.")
         section.LayoutOrder = -90
-        HubUI.ThemeButton = Button(section, "Tema: Verde", function()
-            local nextTheme = {Verde="Azul",Azul="Violeta",Violeta="Verde"}
+        HubUI.ThemeButton = Button(section, "Tema: Rosa", function()
+            local nextTheme = {Rosa="Verde",Verde="Azul",Azul="Violeta",Violeta="Vermelho",Vermelho="Rosa"}
             HubUI.Settings.Theme = nextTheme[HubUI.Settings.Theme]
             HubUI.applyStyle()
         end)
@@ -3509,13 +3632,6 @@ end)
     function AutoSave.initialize()
         local http = game:GetService("HttpService")
         local path = "CHARLINN_BELLA_" .. tostring(Player.UserId) .. "_" .. tostring(game.PlaceId) .. ".json"
-        local fields = {FlySpeedInput, WalkSpeedInput, JumpPowerInput, KillRangeInput, TeleportDelayInput, SpecialIntervalBox}
-        local function pack(v) return {v.X, v.Y, v.Z} end
-        local function unpackVector(v)
-            if type(v) == "table" and type(v[1]) == "number" and type(v[2]) == "number" and type(v[3]) == "number" then
-                return Vector3.new(v[1], v[2], v[3])
-            end
-        end
         local last
         local loading = true
         local enabled = true
@@ -3548,17 +3664,18 @@ end)
         function AutoSave.save()
             if loading or not supported or not enabled then return end
             local ok, err = pcall(function()
-                local d = {enabled = true, version = 4, page = CurrentPage, uiTheme = HubUI.Settings.Theme, uiSize = HubUI.Settings.Size, uiOpacity = HubUI.Settings.Opacity,
-                    targetMode = HSTargetMode.Value, friendCheck = HSTargetMode.FriendCheck, wallCheck = HSTargetMode.WallCheck, showFOV = HSTargetMode.ShowFOV, penetration = Penetration.desired, hs = HSEnabled, aim = "Head", fov = FOVRadius, smooth = HSAimSmoothness,
-                    espTeam = ESPTeamEnabled, espEnemy = ESPEnemyEnabled, espNPC = NPCESP.Enabled, espDistance = NPCESP.ShowDistance,
+                local d = {enabled = true, version = 4, page = CurrentPage, uiTheme = HubUI.Settings.Theme, uiThemeVersion = 2, uiSize = HubUI.Settings.Size, uiOpacity = HubUI.Settings.Opacity,
+                    targetMode = HSTargetMode.Value, friendCheck = HSTargetMode.FriendCheck, wallCheck = HSTargetMode.WallCheck, showFOV = HSTargetMode.ShowFOV, penetration = Penetration.desired, hs = HSEnabled, hsBindKind = HSTargetMode.BindKind, hsBindName = HSTargetMode.BindName, aim = HubUI.AimPart, fov = FOVRadius, smooth = HSAimSmoothness,
+                    espEnabled = ESPVisual.Enabled, espDistance = ESPVisual.ShowDistance, espHighlight = ESPVisual.Highlight, espBox = ESPVisual.Box, espLine = ESPVisual.Line, espSkeleton = ESPVisual.Skeleton, espHealth = ESPVisual.Health, paletteMode = ESPVisual.PaletteMode,
                     teamColor = rgb(TeamColor), enemyColor = rgb(EnemyColor), selectedColor = rgb(SelectedColor),
-                    arc = SelectedArc, minimized = minimized, active = {fly = FlyEnabled, noclip = NoclipEnabled, kill = LoopKillEnabled, teleport = TeleportLoopEnabled, farm = FarmLoopAtivo},
-                    movement = AppliedMovement, size = {Main.Size.X.Scale, Main.Size.X.Offset, Main.Size.Y.Scale, Main.Size.Y.Offset}, fields = {}, tp = {}, farm = {}, delay = TeleportDelay, interval = SpecialInterval, fly = FlySpeed,
+                    arc = SelectedArc, minimized = minimized, active = {fly = FlyEnabled, noclip = NoclipEnabled},
+                    movement = AppliedMovement, fly = FlySpeed,
+                    killRange=HubUI.Kill.Range, killDelay=HubUI.Kill.Delay, routePoints={}, routeRepeat=HubUI.Route.Repeat, routeOrdered=HubUI.Route.Ordered, routeInterval=HubUI.Route.Interval,
+                    tpPoints={},tpDelay=HubUI.TP.Delay,tpRepeat=HubUI.TP.Repeat,tpMarkers=HubUI.TP.Markers,
                     window = {Main.Position.X.Scale, Main.Position.X.Offset, Main.Position.Y.Scale, Main.Position.Y.Offset}}
-                for i, field in ipairs(fields) do d.fields[i] = field.Text end
-                for i, point in ipairs(TeleportPoints) do d.tp[i] = pack(point.Position) end
-                for i, point in ipairs(FarmPoints) do d.farm[i] = pack(point) end
-                if FarmArrivalPosition then d.arrival = pack(FarmArrivalPosition) end
+                for i,p in ipairs(HubUI.Route.Points) do d.routePoints[i]={p.X,p.Y,p.Z} end
+                for i,p in ipairs(HubUI.TP.Points) do d.tpPoints[i]={p.X,p.Y,p.Z} end
+                if HubUI.Route.Arrival then local p=HubUI.Route.Arrival; d.routeArrival={p.X,p.Y,p.Z} end
                 local encoded = http:JSONEncode(d)
                 if encoded ~= last then verifiedWrite(d) end
             end)
@@ -3585,7 +3702,7 @@ end)
                 enabled = d.enabled ~= false
             end
             if ok and type(d) == "table" and enabled then
-                if HubUI.Palettes[d.uiTheme] then HubUI.Settings.Theme = d.uiTheme end
+                if d.uiThemeVersion==2 and HubUI.Palettes[d.uiTheme] then HubUI.Settings.Theme = d.uiTheme end
                 HubUI.Settings.Size = math.clamp(tonumber(d.uiSize) or 1, 0.75, 1)
                 HubUI.Settings.Opacity = math.clamp(tonumber(d.uiOpacity) or 0, 0, 0.4)
                 HubUI.applyStyle()
@@ -3602,55 +3719,73 @@ end)
                 if type(d.wallCheck) == "boolean" then HSTargetMode.WallCheck = d.wallCheck end
                 if type(d.showFOV) == "boolean" then HSTargetMode.ShowFOV = d.showFOV end
                 HSTargetMode.refresh()
+                HSTargetMode.setBind(d.hsBindKind, d.hsBindName)
+                HubUI.AimPart=d.aim=="Chest" and "Chest" or "Head"
+                HubUI.refreshAimPart()
                 UpdateSmoothness(d.supreme == true and 10 or tonumber(d.smooth) or HSAimSmoothness)
                 if type(d.hs) == "boolean" and HSEnabled ~= d.hs then
                     RestoreActions["♡ HS: OFF"]()
                 end
-                if type(d.espTeam) == "boolean" then ESPTeamEnabled = d.espTeam end
-                if type(d.espEnemy) == "boolean" then ESPEnemyEnabled = d.espEnemy end
-                if type(d.espNPC) == "boolean" then NPCESP.Enabled = d.espNPC end
-                if type(d.espDistance) == "boolean" then NPCESP.ShowDistance = d.espDistance end
+                if type(d.espEnabled)=="boolean" then ESPVisual.Enabled=d.espEnabled end
+                if type(d.espDistance) == "boolean" then ESPVisual.ShowDistance = d.espDistance end
+                for key,savedKey in pairs({Highlight="espHighlight",Box="espBox",Line="espLine",Skeleton="espSkeleton",Health="espHealth"}) do
+                    if type(d[savedKey]) == "boolean" then ESPVisual[key] = d[savedKey] end
+                end
+                if table.find({"allies","enemies","individual"},d.paletteMode) then ESPVisual.PaletteMode=d.paletteMode end
                 TeamColor = restoreColor(d.teamColor, TeamColor)
                 EnemyColor = restoreColor(d.enemyColor, EnemyColor)
                 SelectedColor = restoreColor(d.selectedColor, SelectedColor)
+                ESPVisual.refreshPalette()
                 UpdateESP()
                 UpdateESPStatus()
-                if table.find({"kill", "farm", "teleport", "utils", "esp", "hs", "config"}, d.page) then
+                if table.find({"utils", "esp", "hs", "farm", "kill", "tp", "config"}, d.page) then
                     CurrentPage = d.page
                 end
-                for i, field in ipairs(fields) do
-                    if type(d.fields) == "table" and type(d.fields[i]) == "string" then field.Text = d.fields[i] end
-                end
-                TeleportDelay = math.clamp(tonumber(d.delay) or 2, 0.5, 60)
-                SpecialInterval = math.clamp(tonumber(d.interval) or 5, 1, 3600)
-                FlySpeed = math.clamp(tonumber(d.fly) or 55, 1, 500)
-                for _, item in ipairs(type(d.tp) == "table" and d.tp or {}) do
-                    local v = unpackVector(item)
-                    if v then table.insert(TeleportPoints, {Position = v, Marker = CreateTeleportMarker(v, #TeleportPoints + 1)}) end
-                end
-                for _, item in ipairs(type(d.farm) == "table" and d.farm or {}) do
-                    local v = unpackVector(item)
-                    if v then table.insert(FarmPoints, v) end
-                end
-                FarmArrivalPosition = unpackVector(d.arrival)
                 if type(d.window) == "table" and #d.window == 4 then
                     pcall(function() Main.Position = UDim2.new(table.unpack(d.window)) end)
                 end
-                UpdateTeleportStatus()
-                UpdateFarmStatus()
+                HubUI.Kill.Range=math.clamp(tonumber(d.killRange) or 50,5,300)
+                HubUI.Kill.Delay=math.clamp(tonumber(d.killDelay) or 250,250,2000)
+                HubUI.Kill.RangeSlider.set(HubUI.Kill.Range,false)
+                HubUI.Kill.DelaySlider.set(HubUI.Kill.Delay,false)
+                local function vector(v)
+                    if type(v)=="table" and type(v[1])=="number" and type(v[2])=="number" and type(v[3])=="number" then
+                        for i=1,3 do if v[i]~=v[i] or math.abs(v[i])>1000000 then return nil end end
+                        return Vector3.new(v[1],v[2],v[3])
+                    end
+                end
+                for _,v in ipairs(type(d.routePoints)=="table" and d.routePoints or type(d.farm)=="table" and d.farm or {}) do
+                    local pos=vector(v)
+                    if pos and #HubUI.Route.Points<60 then table.insert(HubUI.Route.Points,pos) end
+                end
+                HubUI.Route.Arrival=vector(d.routeArrival or d.arrival)
+                HubUI.Route.Interval=math.clamp(tonumber(d.routeInterval or d.interval) or 5,1,60)
+                HubUI.Route.Repeat=d.routeRepeat==true
+                HubUI.Route.Ordered=d.routeOrdered==true
+                HubUI.Route.IntervalSlider.set(HubUI.Route.Interval,false)
+                HubUI.Route.refresh()
+                for _,v in ipairs(type(d.tpPoints)=="table" and d.tpPoints or type(d.tp)=="table" and d.tp or {}) do
+                    local pos=vector(v)
+                    if pos and #HubUI.TP.Points<60 then table.insert(HubUI.TP.Points,pos) end
+                end
+                HubUI.TP.Delay=math.clamp(tonumber(d.tpDelay or d.delay) or 2,0,60)
+                HubUI.TP.Repeat=d.tpRepeat~=false
+                HubUI.TP.Markers=d.tpMarkers~=false
+                HubUI.TP.DelaySlider.set(HubUI.TP.Delay,false)
+                HubUI.TP.drawMarkers()
+                HubUI.TP.refresh()
+                FlySpeed=math.clamp(tonumber(d.fly) or 55,5,200)
+                Movement.FlySlider.set(FlySpeed,false)
                 UpdateUtilsStatus()
                 if d.minimized == true then MinimizeHub() end
-                -- Reutiliza as funcoes dos botoes, para restaurar o estado real e a interface.
-                if type(d.active) == "table" then
-                    if d.active.kill == true then RestoreActions["♡  LOOP KILL: DESATIVADO"]() end
-                    if d.active.teleport == true and #TeleportPoints > 0 then RestoreActions["♡ LOOP TP: DESATIVADO"]() end
-                end
                 if type(d.movement) == "table" then
                     for _, key in ipairs({"walk", "jump"}) do
                         local value = d.movement[key]
                         if type(value) == "number" and value >= 0 and value <= 200 then AppliedMovement[key] = value end
                     end
                 end
+                Movement.WalkSlider.set(AppliedMovement.walk or Movement.DefaultWalk,false)
+                Movement.JumpSlider.set(AppliedMovement.jump or Movement.DefaultJump,false)
                 -- As funcoes que dependem do personagem aguardam seu carregamento.
                 task.spawn(function()
                     local deadline = os.clock() + 15
@@ -3665,7 +3800,6 @@ end)
                         if type(d.active) == "table" then
                             if d.active.fly == true then RestoreActions["♡ VOAR: DESATIVADO"]() end
                             if d.active.noclip == true then RestoreActions["♡ ATRAVESSAR PAREDE: OFF"]() end
-                            if d.active.farm == true and #FarmPoints > 0 and FarmArrivalPosition then RestoreActions["▶  INICIAR FARM LOOP"]() end
                         end
                     end
                     loading = false
@@ -3759,12 +3893,59 @@ end)
     end
     AutoSave.setupDrag()
 
+    HubUI.CardPages = {
+        {Page=HSPage, Cards={HSSection,HubUI.AimTuning}},
+        {Page=ESPPage, Cards={ESPSection,HubUI.ESPPreview,HubUI.ESPVisual,HubUI.ESPPalette,HubUI.ESPIndividual}},
+        {Page=UtilsPage,Cards={UtilsSection,HubUI.MoveTuning}},
+        {Page=HubUI.FarmPage,Cards={HubUI.FarmRoute,HubUI.FarmControl,HubUI.FarmSpecial}},
+        {Page=HubUI.KillPage,Cards={HubUI.KillControl,HubUI.KillSettings}},
+        {Page=HubUI.TPPage,Cards={HubUI.TPPoints,HubUI.TPSettings}}
+    }
+    function HubUI.updateCards(wide)
+        for _, group in ipairs(HubUI.CardPages) do
+            if group.Wide ~= wide then
+                local layout = group.Page:FindFirstChildOfClass("UIListLayout")
+                if wide then
+                    layout.FillDirection = Enum.FillDirection.Horizontal
+                    layout.VerticalAlignment = Enum.VerticalAlignment.Top
+                    group.Columns = {}
+                    for i=1,2 do
+                        local col = Instance.new("Frame")
+                        col.Name = "CardColumn"..i
+                        col.Size = UDim2.new(0.5,-5,0,0)
+                        col.AutomaticSize = Enum.AutomaticSize.Y
+                        col.BackgroundTransparency = 1
+                        col.LayoutOrder = i
+                        col.Parent = group.Page
+                        local list = Instance.new("UIListLayout")
+                        list.SortOrder = Enum.SortOrder.LayoutOrder
+                        list.Padding = UDim.new(0,8)
+                        list.Parent = col
+                        group.Columns[i] = col
+                    end
+                    for i,card in ipairs(group.Cards) do
+                        card.Parent = group.Columns[(i-1)%2+1]
+                    end
+                else
+                    for _,card in ipairs(group.Cards) do card.Parent = group.Page end
+                    for _,col in ipairs(group.Columns or {}) do col:Destroy() end
+                    group.Columns = nil
+                    layout.FillDirection = Enum.FillDirection.Vertical
+                end
+                group.Wide = wide
+            end
+        end
+    end
+
     function AutoSave.updateScale()
         local camera = workspace.CurrentCamera
         if not camera then return end
         local viewport = camera.ViewportSize
         local portrait = viewport.X < viewport.Y
-        local width, height = portrait and 420 or 520, portrait and 570 or 450
+        local compact = viewport.X < 750 or viewport.Y < 440
+        local width, height = 750, 490
+        if portrait then width, height = 410, 555
+        elseif compact then width, height = 590, 360 end
         local scale = math.min(1, math.max(0.1, (viewport.X - 14) / width), math.max(0.1, (viewport.Y - 14) / height))
         Main.Size = UDim2.fromOffset(width, height)
         expandedSize = Main.Size
@@ -3779,17 +3960,21 @@ end)
             Pages.Position = UDim2.fromOffset(11, 124)
             Pages.Size = UDim2.new(1, -22, 1, -135)
         else
-            TabBar.Size = UDim2.new(0, 112, 1, -80)
+            TabBar.Size = UDim2.new(0, 54, 1, -80)
             TabBar.ScrollingDirection = Enum.ScrollingDirection.Y
             TabBar.AutomaticCanvasSize = Enum.AutomaticSize.Y
             TabLayout.FillDirection = Enum.FillDirection.Vertical
             TabLayout.VerticalAlignment = Enum.VerticalAlignment.Top
-            Pages.Position = UDim2.fromOffset(130, 69)
-            Pages.Size = UDim2.new(1, -141, 1, -80)
+            Pages.Position = UDim2.fromOffset(77, 69)
+            Pages.Size = UDim2.new(1, -88, 1, -80)
         end
         for _, category in pairs(HubUI.Categories) do
-            category.Tab.Size = portrait and UDim2.fromOffset(105, 38) or UDim2.new(1, -2, 0, 38)
+            category.Tab.Size = portrait and UDim2.fromOffset(62, 38) or UDim2.new(1, -2, 0, 44)
+            category.Tab.TextXAlignment = Enum.TextXAlignment.Center
+            local inset = category.Tab:FindFirstChildOfClass("UIPadding")
+            if inset then inset.PaddingLeft = UDim.new(0,0) end
         end
+        if HubUI.LayoutReady then HubUI.updateCards(not portrait and not compact) end
         TabBar.CanvasPosition = Vector2.zero
     end
 
@@ -3827,20 +4012,21 @@ end)
     end
     HubUI.finishLayout()
     HSButton.LayoutOrder = 3
-    HSTargetMode.FriendButton.LayoutOrder = 4
-    HSTargetMode.WallButton.LayoutOrder = 5
-    HSTargetMode.Button.LayoutOrder = 6
-    HSTargetMode.FOVButton.LayoutOrder = 7
-    HeadOnlyLabel.LayoutOrder = 8
-    HSStatus.LayoutOrder = 9
+    HSTargetMode.BindRow.LayoutOrder = 4
+    HSTargetMode.FriendButton.LayoutOrder = 6
+    HSTargetMode.WallButton.LayoutOrder = 7
+    HSTargetMode.Button.LayoutOrder = 8
+    HSTargetMode.FOVButton.LayoutOrder = 9
+    HubUI.AimPartButton.LayoutOrder = 5
+    HSStatus.LayoutOrder = 11
     HSSection.LayoutOrder = 0
     HubUI.AimTuning.LayoutOrder = 1
+    HubUI.LayoutReady = true
     ShowPage(CurrentPage)
-    UpdateFarmStatus()
     AutoSave.updateScale()
 
     if AutoSave then AutoSave.save() end
     print("[CHARLINN E BELLA] HUB INICIADO COM SUCESSO!")
-    print("[CHARLINN E BELLA] KILL NPC + AUTO FARME")
+    print("[CHARLINN E BELLA] ESP + MOVIMENTO")
     print("[CHARLINN E BELLA] CORAÇÃO FLUTUANTE ATIVADO")
     print("[CHARLINN E BELLA] SEM VIP / SEM GAME PASS")
