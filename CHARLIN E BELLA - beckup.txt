@@ -1,4 +1,4 @@
--- CHARLINN E BELLA V12 | ESP NPC + MODO SUPREMA
+-- CHARLINN E BELLA V13 | CORREÇÃO DE MIRA NPC
 -- CLIENTE: executar o HUB como antes.
 -- SERVIDOR: colocar este mesmo codigo em ModuleScript CB_Penetration
 -- no ServerScriptService e requerer pelo sistema de armas autorizado.
@@ -881,6 +881,18 @@ local HSStatus = Label(
 
 HSStatus.TextColor3 = C.PinkSoft
 
+local HSTargetMode = {Value = "all"}
+function HSTargetMode.refresh()
+    local names = {all = "TODOS", npc = "SOMENTE NPCs", player = "SOMENTE PLAYERS"}
+    HSTargetMode.Button.Text = "🎯 ALVOS: " .. names[HSTargetMode.Value]
+end
+HSTargetMode.Button = Button(HSSection, "🎯 ALVOS: TODOS", function()
+    local nextMode = {all = "npc", npc = "player", player = "all"}
+    HSTargetMode.Value = nextMode[HSTargetMode.Value]
+    if HSConnection then HSConnection.Target = nil end
+    HSTargetMode.refresh()
+end)
+
 local HSButton
 
 HSButton = Button(HSSection, "♡ HS: OFF", function()
@@ -1219,7 +1231,11 @@ local function HSHasLineOfSight(Model, AimPart)
         if Hit == AimPart then return true end
         local Accessory = Hit:FindFirstAncestorOfClass("Accessory")
         local IsTargetAccessory = Accessory and Accessory:IsDescendantOf(Model)
-        if Hit:IsDescendantOf(Model) and not IsTargetAccessory then return false end
+        if Hit:IsDescendantOf(Model) and not IsTargetAccessory then
+            -- NPCs frequentemente possuem hitboxes grandes cobrindo a cabeça.
+            -- A colisão pertence ao próprio alvo; a mira ainda aponta à Head.
+            return Players:GetPlayerFromCharacter(Model) == nil
+        end
 
         local IsVehicleGlass = Seat and Hit:IsA("BasePart")
             and (Hit.Transparency >= 0.5 or Hit.Material == Enum.Material.Glass)
@@ -1262,7 +1278,10 @@ local function HSGetBestTarget(PreviousTarget)
         local Model = TargetData.Model
         local TargetPlayer = TargetData.Player
 
-        if HSIsValidTarget(Model, TargetPlayer) then
+        local allowed = HSTargetMode.Value == "all"
+            or (HSTargetMode.Value == "npc" and not TargetPlayer)
+            or (HSTargetMode.Value == "player" and TargetPlayer ~= nil)
+        if allowed and HSIsValidTarget(Model, TargetPlayer) then
             local AimPart = GetHSAimPart(Model)
 
             if AimPart then
@@ -1330,6 +1349,14 @@ RunService:BindToRenderStep(HSConnection.Name, Enum.RenderPriority.Last.Value, f
 
     local Target, AimPart = HSGetBestTarget(HSConnection.Target)
     HSConnection.Target = Target
+    local statusText = "HS: ATIVADO\n"
+    if Target and AimPart then
+        local targetPlayer = Players:GetPlayerFromCharacter(Target)
+        statusText = statusText .. (targetPlayer and "PLAYER: " or "NPC: ") .. Target.Name .. " | CABEÇA"
+    else
+        statusText = statusText .. "NENHUM ALVO VÁLIDO NO FOV"
+    end
+    if HSStatus.Text ~= statusText then HSStatus.Text = statusText end
 
     if Target and AimPart then
         local Origin = Camera.CFrame.Position
@@ -3432,7 +3459,7 @@ end)
             if loading or not supported or not enabled then return end
             local ok, err = pcall(function()
                 local d = {enabled = true, version = 4, page = CurrentPage,
-                    supreme = SupremeAim.Enabled, penetration = Penetration.desired, hs = HSEnabled, aim = "Head", fov = FOVRadius, smooth = HSAimSmoothness,
+                    targetMode = HSTargetMode.Value, supreme = SupremeAim.Enabled, penetration = Penetration.desired, hs = HSEnabled, aim = "Head", fov = FOVRadius, smooth = HSAimSmoothness,
                     espTeam = ESPTeamEnabled, espEnemy = ESPEnemyEnabled, espNPC = NPCESP.Enabled,
                     teamColor = rgb(TeamColor), enemyColor = rgb(EnemyColor), selectedColor = rgb(SelectedColor),
                     arc = SelectedArc, minimized = minimized, active = {fly = FlyEnabled, noclip = NoclipEnabled, kill = LoopKillEnabled, teleport = TeleportLoopEnabled, farm = FarmLoopAtivo},
@@ -3472,6 +3499,10 @@ end)
                 Penetration.refresh()
                 task.spawn(function() Penetration.apply(Penetration.desired) end)
                 UpdateHSFOV(tonumber(d.fov) or FOVRadius)
+                if d.targetMode == "all" or d.targetMode == "npc" or d.targetMode == "player" then
+                    HSTargetMode.Value = d.targetMode
+                    HSTargetMode.refresh()
+                end
                 SupremeAim.Enabled = d.supreme ~= false
                 UpdateSmoothness(tonumber(d.smooth) or HSAimSmoothness)
                 if type(d.hs) == "boolean" and HSEnabled ~= d.hs then
