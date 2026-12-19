@@ -1,4 +1,4 @@
--- CHARLINN E BELLA V9 | MODO SUPREMA
+-- CHARLINN E BELLA V11 | MODO SUPREMA + TODOS OS ALVOS
 -- CLIENTE: executar o HUB como antes.
 -- SERVIDOR: colocar este mesmo codigo em ModuleScript CB_Penetration
 -- no ServerScriptService e requerer pelo sistema de armas autorizado.
@@ -875,7 +875,7 @@ end)
 
 local HSStatus = Label(
     HSSection,
-    "HS: DESATIVADO\nALVOS: NPCs + PLAYERS",
+    "HS: DESATIVADO\nALVOS: TODOS OS PLAYERS + NPCs",
     42
 )
 
@@ -887,9 +887,9 @@ HSButton = Button(HSSection, "♡ HS: OFF", function()
     HSEnabled = not HSEnabled
 
     if not HSEnabled then
-        HSStatus.Text = "HS: DESATIVADO\nALVOS: NPCs + PLAYERS"
+        HSStatus.Text = "HS: DESATIVADO\nALVOS: TODOS OS PLAYERS + NPCs"
     else
-        HSStatus.Text = "HS: ATIVADO\nALVOS: NPCs + PLAYERS"
+        HSStatus.Text = "HS: ATIVADO\nALVOS: TODOS OS PLAYERS + NPCs"
     end
 
     HSButton.Text = HSEnabled
@@ -1109,16 +1109,9 @@ local function HSIsValidTarget(Model, TargetPlayer)
         return false
     end
 
-    if TargetPlayer then
-        if TargetPlayer == Player then
-            return false
-        end
-
-        if Player.Team and TargetPlayer.Team then
-            if Player.Team == TargetPlayer.Team then
-                return false
-            end
-        end
+    -- Aceita jogadores de todas as equipes, exceto o próprio jogador.
+    if TargetPlayer == Player then
+        return false
     end
 
     local Humanoid = Model:FindFirstChildOfClass("Humanoid")
@@ -1134,34 +1127,51 @@ end
 -- COLETAR NPCs E JOGADORES
 --==============================================================
 
+-- Mantém um índice de humanoides sem percorrer o mapa a cada quadro.
+local HSNPCs = {}
+;(function()
+    local function add(instance)
+        if instance:IsA("Humanoid") then
+            HSNPCs[instance] = true
+        end
+    end
+    local added = workspace.DescendantAdded:Connect(add)
+    local removed = workspace.DescendantRemoving:Connect(function(instance)
+        if instance:IsA("Humanoid") then
+            HSNPCs[instance] = nil
+        end
+    end)
+    for _, instance in ipairs(workspace:GetDescendants()) do
+        add(instance)
+    end
+    Gui.Destroying:Connect(function()
+        added:Disconnect()
+        removed:Disconnect()
+        table.clear(HSNPCs)
+    end)
+end)()
+
 local function HSGetTargets()
     local Targets = {}
+    local seen = {}
 
-    -- JOGADORES
+    -- TODOS OS JOGADORES, independentemente de equipe.
     for _, TargetPlayer in ipairs(Players:GetPlayers()) do
         if TargetPlayer ~= Player and TargetPlayer.Character then
-            table.insert(Targets, {
-                Model = TargetPlayer.Character,
-                Player = TargetPlayer
-            })
+            seen[TargetPlayer.Character] = true
+            table.insert(Targets, {Model = TargetPlayer.Character, Player = TargetPlayer})
         end
     end
 
-    -- NPCs: COLOQUE OS NPCs EM WORKSPACE > NPCs
-    local NPCFolder = workspace:FindFirstChild("NPCs")
-
-    if NPCFolder then
-        for _, NPC in ipairs(NPCFolder:GetChildren()) do
-            if NPC:IsA("Model") then
-                local NPCPlayer = Players:GetPlayerFromCharacter(NPC)
-
-                if not NPCPlayer then
-                    table.insert(Targets, {
-                        Model = NPC,
-                        Player = nil
-                    })
-                end
-            end
+    -- NPCs com Humanoid em qualquer pasta do Workspace.
+    for humanoid in pairs(HSNPCs) do
+        local model = humanoid.Parent
+        if model and model:IsA("Model") and model:IsDescendantOf(workspace)
+            and model ~= Player.Character and not seen[model]
+            and not Players:GetPlayerFromCharacter(model)
+            and humanoid.Health > 0 then
+            seen[model] = true
+            table.insert(Targets, {Model = model, Player = nil})
         end
     end
 
@@ -2225,6 +2235,142 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
     end
 
     UpdateUtilsStatus()
+
+    --==============================================================
+    -- UTILS | TELEPORTE POR NOME / APELIDO
+    --==============================================================
+    ;(function()
+        local section = Section(UtilsPage, "➤ TP PARA JOGADOR", "Digite as primeiras 4 letras do nome ou apelido.")
+        section.LayoutOrder = -50
+        section.Size = UDim2.new(1, -2, 0, 0)
+        section.AutomaticSize = Enum.AutomaticSize.Y
+
+        local search = Input(section, "EX: RENA", "")
+        search.LayoutOrder = 3
+        local status = Label(section, "DIGITE PELO MENOS 4 LETRAS", 32)
+        status.LayoutOrder = 4
+        status.TextColor3 = C.PinkSoft
+
+        local selected = nil
+        local matches = {}
+        local slots = {}
+
+        local function renderSelection()
+            for index, slot in ipairs(slots) do
+                local target = matches[index]
+                slot.Visible = target ~= nil
+                if target then
+                    slot.Text = (target == selected and "♥ " or "♡ ")
+                        .. target.DisplayName .. " (@" .. target.Name .. ")"
+                    slot.BackgroundColor3 = target == selected and C.Pink or C.Panel
+                end
+            end
+        end
+
+        for index = 1, 6 do
+            local i = index
+            local slot = Button(section, "RESULTADO " .. i, function()
+                local target = matches[i]
+                if not target or target.Parent ~= Players then return end
+                selected = target
+                renderSelection()
+                SetStatus(status, "SELECIONADO: @" .. target.Name, C.Green)
+            end)
+            slot.LayoutOrder = 4 + i
+            slot.Visible = false
+            slot.TextTruncate = Enum.TextTruncate.AtEnd
+            slots[i] = slot
+        end
+
+        local function refresh(excluded)
+            selected = nil
+            matches = {}
+            local query = string.lower(search.Text:match("^%s*(.-)%s*$") or "")
+            query = query:gsub("^@", "")
+            local length = utf8.len(query) or #query
+            if length < 4 then
+                SetStatus(status, "DIGITE PELO MENOS 4 LETRAS", C.PinkSoft)
+                renderSelection()
+                return
+            end
+
+            for _, target in ipairs(Players:GetPlayers()) do
+                if target ~= Player and target ~= excluded then
+                    local name = string.lower(target.Name)
+                    local display = string.lower(target.DisplayName)
+                    if name:sub(1, #query) == query or display:sub(1, #query) == query then
+                        table.insert(matches, target)
+                    end
+                end
+            end
+            table.sort(matches, function(left, right)
+                local l = string.lower(left.Name)
+                local r = string.lower(right.Name)
+                if l == query then return r ~= query end
+                if r == query then return false end
+                return l < r
+            end)
+
+            if #matches == 1 then
+                selected = matches[1]
+                SetStatus(status, "ENCONTRADO: @" .. selected.Name, C.Green)
+            elseif #matches > 1 and string.lower(matches[1].Name) == query then
+                selected = matches[1]
+                SetStatus(status, "NOME EXATO: @" .. selected.Name, C.Green)
+            elseif #matches > 6 then
+                SetStatus(status, tostring(#matches) .. " RESULTADOS. DIGITE MAIS LETRAS.", C.PinkSoft)
+            elseif #matches > 1 then
+                SetStatus(status, "SELECIONE UM DOS JOGADORES", C.PinkSoft)
+            else
+                SetStatus(status, "NENHUM JOGADOR ENCONTRADO", C.Red)
+            end
+            renderSelection()
+        end
+
+        local teleportButton = Button(section, "➤ TELEPORTAR AO JOGADOR", function()
+            local target = selected
+            if not target or target.Parent ~= Players then
+                SetStatus(status, "SELECIONE UM JOGADOR PRIMEIRO", C.Red)
+                return
+            end
+
+            local root = GetRoot()
+            local character = Player.Character
+            local targetCharacter = target.Character
+            local destination = targetCharacter and targetCharacter:FindFirstChild("HumanoidRootPart")
+            local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+            local targetHumanoid = targetCharacter and targetCharacter:FindFirstChildOfClass("Humanoid")
+
+            if not root or not humanoid or humanoid.Health <= 0 then
+                SetStatus(status, "SEU PERSONAGEM NÃO ESTÁ DISPONÍVEL", C.Red)
+                return
+            end
+            if not destination or not targetHumanoid or targetHumanoid.Health <= 0 then
+                SetStatus(status, "ALVO SEM PERSONAGEM DISPONÍVEL", C.Red)
+                return
+            end
+            if humanoid.SeatPart then
+                humanoid.Sit = false
+                task.wait(0.1)
+                if not root.Parent or not destination.Parent or target.Parent ~= Players then return end
+            end
+            -- Ao lado do jogador, para não sobrepor os personagens.
+            root.CFrame = destination.CFrame * CFrame.new(4, 2, 0)
+            root.AssemblyLinearVelocity = Vector3.zero
+            root.AssemblyAngularVelocity = Vector3.zero
+            SetStatus(status, "TP SOLICITADO: @" .. target.Name, C.Green)
+        end)
+        teleportButton.LayoutOrder = 11
+
+        search:GetPropertyChangedSignal("Text"):Connect(function() refresh() end)
+        local joined = Players.PlayerAdded:Connect(function() refresh() end)
+        local left = Players.PlayerRemoving:Connect(function(target) refresh(target) end)
+        Gui.Destroying:Connect(function()
+            joined:Disconnect()
+            left:Disconnect()
+        end)
+        refresh()
+    end)()
 
     --==============================================================
     -- ABA 3 | TELEPORT
