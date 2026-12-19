@@ -1,4 +1,4 @@
--- CHARLINN E BELLA V8 | ARQUIVO UNIFICADO
+-- CHARLINN E BELLA V9 | MODO SUPREMA
 -- CLIENTE: executar o HUB como antes.
 -- SERVIDOR: colocar este mesmo codigo em ModuleScript CB_Penetration
 -- no ServerScriptService e requerer pelo sistema de armas autorizado.
@@ -703,6 +703,7 @@ local MaxFOV = 300
 local MaxAimDistance = 300
 
 local HSAimSmoothness = 0.3
+local SupremeAim = {Enabled = true}
 local HSDragging = false
 local HSConnection = nil
 
@@ -999,6 +1000,21 @@ SmoothStroke.Color = C.PinkLight
 SmoothStroke.Thickness = 1
 SmoothStroke.Parent = SmoothKnob
 
+function SupremeAim.refresh()
+    SupremeAim.Button.Text = SupremeAim.Enabled
+        and "♥ AIMBOT SUPREMA: ON"
+        or "♡ AIMBOT SUPREMA: OFF"
+    SupremeAim.Button.BackgroundColor3 = SupremeAim.Enabled and C.Pink or C.Panel
+    SmoothValue.Text = SupremeAim.Enabled
+        and "AIMBOT: SUPREMA | INSTANTÂNEA"
+        or ("AIMBOT: " .. string.format("%.1f", HSAimSmoothness))
+end
+
+SupremeAim.Button = Button(HSSection, "♥ AIMBOT SUPREMA: ON", function()
+    SupremeAim.Enabled = not SupremeAim.Enabled
+    SupremeAim.refresh()
+end)
+
 local function UpdateSmoothness(Value)
     HSAimSmoothness = math.clamp(
         math.floor(Value * 10 + 0.5) / 10,
@@ -1012,7 +1028,7 @@ local function UpdateSmoothness(Value)
     SmoothFill.Size = UDim2.new(Percent, 0, 1, 0)
     SmoothKnob.Position = UDim2.new(Percent, 0, 0.5, 0)
 
-    SmoothValue.Text = "AIMBOT: " .. string.format("%.1f", HSAimSmoothness)
+    SupremeAim.refresh()
 end
 
 local function MoveSmoothSlider(Position)
@@ -1022,6 +1038,8 @@ local function MoveSmoothSlider(Position)
         return
     end
 
+    -- Ajustar o controle manual desativa o modo instantâneo.
+    SupremeAim.Enabled = false
     local Percent = math.clamp(
         (Position.X - SmoothSlider.AbsolutePosition.X) / Width,
         0,
@@ -1297,6 +1315,13 @@ RunService:BindToRenderStep(HSConnection.Name, Enum.RenderPriority.Last.Value, f
             Origin,
             AimPart.Position
         )
+
+        -- SUPREMA: aplica o alinhamento completo neste quadro,
+        -- sem interpolação e sem esperar qualquer intervalo.
+        if SupremeAim.Enabled then
+            Camera.CFrame = Goal
+            return
+        end
 
         -- Quanto maior o ajuste, maior a velocidade de resposta.
         -- Converte 0.3–10.0 em um fator seguro de interpolação.
@@ -3199,7 +3224,7 @@ end)
             if loading or not supported or not enabled then return end
             local ok, err = pcall(function()
                 local d = {enabled = true, version = 4, page = CurrentPage,
-                    penetration = Penetration.desired, hs = HSEnabled, aim = "Head", fov = FOVRadius, smooth = HSAimSmoothness,
+                    supreme = SupremeAim.Enabled, penetration = Penetration.desired, hs = HSEnabled, aim = "Head", fov = FOVRadius, smooth = HSAimSmoothness,
                     espTeam = ESPTeamEnabled, espEnemy = ESPEnemyEnabled,
                     teamColor = rgb(TeamColor), enemyColor = rgb(EnemyColor), selectedColor = rgb(SelectedColor),
                     arc = SelectedArc, minimized = minimized, active = {fly = FlyEnabled, noclip = NoclipEnabled, kill = LoopKillEnabled, teleport = TeleportLoopEnabled, farm = FarmLoopAtivo},
@@ -3239,6 +3264,7 @@ end)
                 Penetration.refresh()
                 task.spawn(function() Penetration.apply(Penetration.desired) end)
                 UpdateHSFOV(tonumber(d.fov) or FOVRadius)
+                SupremeAim.Enabled = d.supreme ~= false
                 UpdateSmoothness(tonumber(d.smooth) or HSAimSmoothness)
                 if type(d.hs) == "boolean" and HSEnabled ~= d.hs then
                     RestoreActions["♡ HS: OFF"]()
