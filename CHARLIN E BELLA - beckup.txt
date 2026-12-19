@@ -1,3 +1,89 @@
+-- CHARLINN E BELLA V8 | ARQUIVO UNIFICADO
+-- CLIENTE: executar o HUB como antes.
+-- SERVIDOR: colocar este mesmo codigo em ModuleScript CB_Penetration
+-- no ServerScriptService e requerer pelo sistema de armas autorizado.
+-- Somente o servidor pode habilitar a penetracao real de objetos.
+-- A funcao retornada no servidor e Cast(player, origin, direction, ignored).
+-- O HUB isolado nao instala codigo no servidor.
+
+if game:GetService("RunService"):IsServer() then
+    -- ModuleScript: ServerScriptService.CB_Penetration
+    -- Requer integração com o raycast do sistema de armas do próprio jogo.
+    local Players = game:GetService("Players")
+    local ReplicatedStorage = game:GetService("ReplicatedStorage")
+    local RunService = game:GetService("RunService")
+    local M = {}
+    local enabled = {}
+    local authorizedIds = {
+        -- [123456789] = true, -- adicione IDs de administradores autorizados
+    }
+
+    local function authorized(player)
+        return RunService:IsStudio()
+            or (game.CreatorType == Enum.CreatorType.User and game.CreatorId == player.UserId)
+            or authorizedIds[player.UserId] == true
+    end
+
+    local remote = ReplicatedStorage:FindFirstChild("CB_Penetration")
+    if not remote then
+        remote = Instance.new("RemoteFunction")
+        remote.Name = "CB_Penetration"
+        remote.Parent = ReplicatedStorage
+    end
+    assert(remote:IsA("RemoteFunction"), "CB_Penetration deve ser RemoteFunction")
+    remote.OnServerInvoke = function(player, value)
+        if type(value) ~= "boolean" or not authorized(player) then
+            return false, false
+        end
+        enabled[player] = value
+        return true, value
+    end
+    Players.PlayerRemoving:Connect(function(player)
+        enabled[player] = nil
+    end)
+
+    local function characterOf(part)
+        local node = part
+        while node and node ~= workspace do
+            if node:IsA("Model") and node:FindFirstChildOfClass("Humanoid") then
+                return node
+            end
+            node = node.Parent
+        end
+        return nil
+    end
+
+    -- origin, direction e jogador devem vir do sistema de disparo validado no servidor.
+    -- O resultado é um RaycastResult ou nil. O módulo não aplica dano por conta própria.
+    function M.Cast(player, origin, direction, ignored)
+        assert(typeof(origin) == "Vector3" and typeof(direction) == "Vector3", "Vetor inválido")
+        local params = RaycastParams.new()
+        params.FilterType = Enum.RaycastFilterType.Exclude
+        params.IgnoreWater = true
+        local filter = {}
+        if player.Character then table.insert(filter, player.Character) end
+        for _, instance in ipairs(ignored or {}) do
+            if typeof(instance) == "Instance" then table.insert(filter, instance) end
+        end
+        params.FilterDescendantsInstances = filter
+        if not (enabled[player] and authorized(player)) then
+            return workspace:Raycast(origin, direction, params)
+        end
+
+        -- Mantém alcance e direção do disparo, atravessa obstáculos,
+        -- e para no primeiro personagem. Limite de iterações para desempenho.
+        for _ = 1, 128 do
+            params.FilterDescendantsInstances = filter
+            local result = workspace:Raycast(origin, direction, params)
+            if not result then return nil end
+            if characterOf(result.Instance) then return result end
+            table.insert(filter, result.Instance)
+        end
+        return nil
+    end
+    return M
+end
+
     --==============================================================
     -- CHARLINN E BELLA | TIPO CENA DE NOVELA
     -- HUB MOBILE + PC | KILL NPC + AUTO FARME
@@ -823,6 +909,52 @@ end)
 local MinSmoothness = 0.3
 local MaxSmoothness = 10
 local SmoothDragging = false
+
+-- Penetração de objetos: depende do módulo autorizado no servidor.
+local Penetration = {desired = false, active = false, busy = false}
+function Penetration.refresh()
+    if Penetration.busy then
+        Penetration.button.Text = "PENETRAÇÃO: AGUARDANDO SERVIDOR"
+    elseif Penetration.active then
+        Penetration.button.Text = "♥ PENETRAÇÃO DE OBJETOS: ON"
+    elseif Penetration.desired then
+        Penetration.button.Text = "PENETRAÇÃO: PENDENTE"
+    else
+        Penetration.button.Text = "♡ PENETRAÇÃO DE OBJETOS: OFF"
+    end
+    Penetration.button.BackgroundColor3 = Penetration.active and C.Pink or C.Panel
+end
+function Penetration.apply(value)
+    if Penetration.busy then return end
+    Penetration.desired = value == true
+    local remote = game:GetService("ReplicatedStorage"):FindFirstChild("CB_Penetration")
+    if not remote or not remote:IsA("RemoteFunction") then
+        Penetration.active = false
+        Penetration.status.Text = "Necessário instalar o módulo no servidor."
+        Penetration.refresh()
+        return
+    end
+    Penetration.busy = true
+    Penetration.refresh()
+    local ok, accepted, actual = pcall(function()
+        return remote:InvokeServer(Penetration.desired)
+    end)
+    Penetration.busy = false
+    Penetration.active = ok and accepted == true and actual == true
+    if ok and accepted == true then
+        Penetration.status.Text = Penetration.active and "Penetração autorizada." or "Penetração desativada."
+    else
+        Penetration.status.Text = "Servidor não autorizou a mudança."
+    end
+    Penetration.refresh()
+    if AutoSave then AutoSave.save() end
+end
+Penetration.button = Button(HSSection, "♡ PENETRAÇÃO DE OBJETOS: OFF", function()
+    Penetration.apply(not Penetration.desired)
+end)
+Penetration.status = Label(HSSection, "Exige o módulo de disparos do seu jogo.", 32)
+Penetration.status.TextColor3 = C.PinkSoft
+Penetration.refresh()
 
 Label(HSSection, "🎯 AJUSTE AIMBOT", 25)
 
@@ -3067,7 +3199,7 @@ end)
             if loading or not supported or not enabled then return end
             local ok, err = pcall(function()
                 local d = {enabled = true, version = 4, page = CurrentPage,
-                    hs = HSEnabled, aim = "Head", fov = FOVRadius, smooth = HSAimSmoothness,
+                    penetration = Penetration.desired, hs = HSEnabled, aim = "Head", fov = FOVRadius, smooth = HSAimSmoothness,
                     espTeam = ESPTeamEnabled, espEnemy = ESPEnemyEnabled,
                     teamColor = rgb(TeamColor), enemyColor = rgb(EnemyColor), selectedColor = rgb(SelectedColor),
                     arc = SelectedArc, minimized = minimized, active = {fly = FlyEnabled, noclip = NoclipEnabled, kill = LoopKillEnabled, teleport = TeleportLoopEnabled, farm = FarmLoopAtivo},
@@ -3103,6 +3235,9 @@ end)
                 enabled = d.enabled ~= false
             end
             if ok and type(d) == "table" and enabled then
+                Penetration.desired = d.penetration == true
+                Penetration.refresh()
+                task.spawn(function() Penetration.apply(Penetration.desired) end)
                 UpdateHSFOV(tonumber(d.fov) or FOVRadius)
                 UpdateSmoothness(tonumber(d.smooth) or HSAimSmoothness)
                 if type(d.hs) == "boolean" and HSEnabled ~= d.hs then
