@@ -1,4 +1,4 @@
--- CHARLINN E BELLA V11 | MODO SUPREMA + TODOS OS ALVOS
+-- CHARLINN E BELLA V12 | ESP NPC + MODO SUPREMA
 -- CLIENTE: executar o HUB como antes.
 -- SERVIDOR: colocar este mesmo codigo em ModuleScript CB_Penetration
 -- no ServerScriptService e requerer pelo sistema de armas autorizado.
@@ -1091,9 +1091,20 @@ local function GetHSAimPart(Character)
         return nil
     end
 
-    local Head = Character:FindFirstChild("Head")
+    local Head = Character:FindFirstChild("Head") or Character:FindFirstChild("head")
     if Head and Head:IsA("BasePart") then
         return Head
+    end
+    -- Suporta NPCs com a parte da cabeça em um submodelo.
+    for _, part in ipairs(Character:GetDescendants()) do
+        if part:IsA("BasePart") and string.lower(part.Name) == "head" then
+            local owner = part.Parent
+            while owner and owner ~= Character do
+                if owner:IsA("Model") and owner:FindFirstChildOfClass("Humanoid") then break end
+                owner = owner.Parent
+            end
+            if owner == Character then return part end
+        end
     end
 
     -- Sem cabeça válida: ignora o alvo, sem fallback para o corpo.
@@ -1206,14 +1217,16 @@ local function HSHasLineOfSight(Model, AimPart)
         if not Result then return true end
         local Hit = Result.Instance
         if Hit == AimPart then return true end
-        if Hit:IsDescendantOf(Model) then return false end
+        local Accessory = Hit:FindFirstAncestorOfClass("Accessory")
+        local IsTargetAccessory = Accessory and Accessory:IsDescendantOf(Model)
+        if Hit:IsDescendantOf(Model) and not IsTargetAccessory then return false end
 
         local IsVehicleGlass = Seat and Hit:IsA("BasePart")
             and (Hit.Transparency >= 0.5 or Hit.Material == Enum.Material.Glass)
             and (Hit.AssemblyRootPart == Seat.AssemblyRootPart
                 or (Vehicle and Hit:IsDescendantOf(Vehicle)))
-        if not IsVehicleGlass then return false end
-        table.insert(Filter, Hit)
+        if not IsVehicleGlass and not IsTargetAccessory then return false end
+        table.insert(Filter, IsTargetAccessory and Accessory or Hit)
     end
     return false
 end
@@ -1390,7 +1403,7 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
     local ESPSection = Section(
         ESPPage,
         "🎯 CHARLINN | ESP FPS",
-        "Marque aliados, inimigos e jogadores individualmente."
+        "Marque aliados, inimigos e NPCs de todo o mapa."
     )
 
     ESPSection.AutomaticSize = Enum.AutomaticSize.Y
@@ -1398,6 +1411,7 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
 
     local ESPTeamEnabled = true
     local ESPEnemyEnabled = true
+    local NPCESP = {Enabled = true, Color = Color3.fromRGB(255, 210, 65), elapsed = 0}
 
     local TeamColor = Color3.fromRGB(70, 170, 255)
     local EnemyColor = Color3.fromRGB(255, 65, 65)
@@ -1422,8 +1436,8 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
 
     local ESPStatus = Label(
         ESPSection,
-        "ESP: ATIVADO\nALIADOS: ATIVADOS\nINIMIGOS: ATIVADOS",
-        65
+        "ESP: ATIVADO\nALIADOS: ATIVADOS\nINIMIGOS: ATIVADOS\nNPCs: ATIVADOS",
+        95
     )
 
     ESPStatus.TextColor3 = C.PinkSoft
@@ -1459,15 +1473,16 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
             return
         end
 
-        local character = target.Character
+        local isNPC = target:IsA("Model")
+        local character = isNPC and target or target.Character
 
-        if not character then
+        if not character or character == Player.Character or not character:IsDescendantOf(workspace) then
             RemoveESP(target)
             return
         end
 
         local humanoid = character:FindFirstChildOfClass("Humanoid")
-        local head = character:FindFirstChild("Head")
+        local head = GetHSAimPart(character)
 
         if not humanoid or humanoid.Health <= 0 or not head then
             RemoveESP(target)
@@ -1475,6 +1490,11 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
         end
 
         local color = PlayerColors[target]
+        local displayName = isNPC and ("[NPC] " .. (humanoid.DisplayName ~= "" and humanoid.DisplayName or character.Name)) or target.DisplayName
+        if isNPC then
+            if not NPCESP.Enabled then RemoveESP(target); return end
+            color = NPCESP.Color
+        end
 
         if not color then
             if IsSameTeam(target) then
@@ -1496,7 +1516,8 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
 
         local data = ESPObjects[target]
 
-        if not data or data.Character ~= character then
+        if not data or data.Character ~= character or data.Billboard.Adornee ~= head
+            or not data.Highlight.Parent or not data.Billboard.Parent then
             RemoveESP(target)
 
             local highlight = Instance.new("Highlight")
@@ -1518,7 +1539,7 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
             local nameLabel = Instance.new("TextLabel")
             nameLabel.Size = UDim2.fromScale(1, 1)
             nameLabel.BackgroundTransparency = 1
-            nameLabel.Text = target.DisplayName
+            nameLabel.Text = displayName
             nameLabel.TextColor3 = color
             nameLabel.TextStrokeTransparency = 0
             nameLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
@@ -1539,23 +1560,55 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
         data.Highlight.FillColor = color
         data.Highlight.OutlineColor = color
         data.NameLabel.TextColor3 = color
-        data.NameLabel.Text = target.DisplayName
+        data.NameLabel.Text = displayName
     end
 
     local function UpdateESP()
+        local seen = {}
         for _, target in ipairs(Players:GetPlayers()) do
             if target ~= Player then
+                seen[target] = true
                 CreateESP(target)
             end
+        end
+        if NPCESP.Enabled then
+            for humanoid in pairs(HSNPCs) do
+                local model = humanoid.Parent
+                if model and model:IsA("Model") and model:IsDescendantOf(workspace)
+                    and model ~= Player.Character and not seen[model]
+                    and not Players:GetPlayerFromCharacter(model) and humanoid.Health > 0 then
+                    seen[model] = true
+                    CreateESP(model)
+                end
+            end
+        end
+        for target in pairs(ESPObjects) do
+            if not seen[target] then RemoveESP(target) end
         end
     end
 
     local function UpdateESPStatus()
+        local playerCount, npcCount = 0, 0
+        for target in pairs(ESPObjects) do
+            if target:IsA("Model") then npcCount = npcCount + 1 else playerCount = playerCount + 1 end
+        end
         ESPStatus.Text =
             "ALIADOS: " .. (ESPTeamEnabled and "ON" or "OFF")
             .. "\nINIMIGOS: " .. (ESPEnemyEnabled and "ON" or "OFF")
-            .. "\nJOGADORES MARCADOS: " .. tostring(#Players:GetPlayers() - 1)
+            .. "\nNPCs: " .. (NPCESP.Enabled and "ON" or "OFF")
+            .. "\nJOGADORES MARCADOS: " .. tostring(playerCount)
+            .. "\nNPCs MARCADOS: " .. tostring(npcCount)
+        if NPCESP.Button then
+            NPCESP.Button.Text = NPCESP.Enabled and "♥ ESP NPC: ON" or "♡ ESP NPC: OFF"
+            NPCESP.Button.BackgroundColor3 = NPCESP.Enabled and C.Pink or C.Panel
+        end
     end
+
+    NPCESP.Button = Button(ESPSection, "♥ ESP NPC: ON", function()
+        NPCESP.Enabled = not NPCESP.Enabled
+        UpdateESP()
+        UpdateESPStatus()
+    end)
 
     Button(ESPSection, "ALIADOS: LIGAR / DESLIGAR", function()
         ESPTeamEnabled = not ESPTeamEnabled
@@ -1695,16 +1748,24 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
     end)
 
     -- Atualização automática e respawn
-    ESPConnection = RunService.Heartbeat:Connect(function()
+    ESPConnection = RunService.Heartbeat:Connect(function(delta)
+        NPCESP.elapsed = NPCESP.elapsed + delta
+        if NPCESP.elapsed < 0.25 then return end
+        NPCESP.elapsed = 0
         UpdateESP()
+        UpdateESPStatus()
     end)
 
-    Players.PlayerRemoving:Connect(function(target)
+    NPCESP.Removing = Players.PlayerRemoving:Connect(function(target)
         RemoveESP(target)
         PlayerColors[target] = nil
     end)
 
     local function StopESP()
+        if NPCESP.Removing then
+            NPCESP.Removing:Disconnect()
+            NPCESP.Removing = nil
+        end
         if ESPConnection then
             ESPConnection:Disconnect()
             ESPConnection = nil
@@ -1723,6 +1784,7 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
         PlayerColors = {}
     end
 
+    Gui.Destroying:Connect(StopESP)
     UpdateESP()
     UpdateESPStatus()
 
@@ -3371,7 +3433,7 @@ end)
             local ok, err = pcall(function()
                 local d = {enabled = true, version = 4, page = CurrentPage,
                     supreme = SupremeAim.Enabled, penetration = Penetration.desired, hs = HSEnabled, aim = "Head", fov = FOVRadius, smooth = HSAimSmoothness,
-                    espTeam = ESPTeamEnabled, espEnemy = ESPEnemyEnabled,
+                    espTeam = ESPTeamEnabled, espEnemy = ESPEnemyEnabled, espNPC = NPCESP.Enabled,
                     teamColor = rgb(TeamColor), enemyColor = rgb(EnemyColor), selectedColor = rgb(SelectedColor),
                     arc = SelectedArc, minimized = minimized, active = {fly = FlyEnabled, noclip = NoclipEnabled, kill = LoopKillEnabled, teleport = TeleportLoopEnabled, farm = FarmLoopAtivo},
                     movement = AppliedMovement, size = {Main.Size.X.Scale, Main.Size.X.Offset, Main.Size.Y.Scale, Main.Size.Y.Offset}, fields = {}, tp = {}, farm = {}, delay = TeleportDelay, interval = SpecialInterval, fly = FlySpeed,
@@ -3417,6 +3479,7 @@ end)
                 end
                 if type(d.espTeam) == "boolean" then ESPTeamEnabled = d.espTeam end
                 if type(d.espEnemy) == "boolean" then ESPEnemyEnabled = d.espEnemy end
+                if type(d.espNPC) == "boolean" then NPCESP.Enabled = d.espNPC end
                 TeamColor = restoreColor(d.teamColor, TeamColor)
                 EnemyColor = restoreColor(d.enemyColor, EnemyColor)
                 SelectedColor = restoreColor(d.selectedColor, SelectedColor)
