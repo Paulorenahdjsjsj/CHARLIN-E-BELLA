@@ -1,4 +1,4 @@
--- CHARLINN E BELLA V16 | TACTICAL UI
+-- CHARLINN E BELLA V17 | CONTROLES TÁTICOS
 -- CLIENTE: executar o HUB como antes.
 -- SERVIDOR: colocar este mesmo codigo em ModuleScript CB_Penetration
 -- no ServerScriptService e requerer pelo sistema de armas autorizado.
@@ -200,13 +200,13 @@ end
     MainSize.Parent = Main
 
     local MainCorner = Instance.new("UICorner")
-    MainCorner.CornerRadius = UDim.new(0, 5)
+    MainCorner.CornerRadius = UDim.new(0, 8)
     MainCorner.Parent = Main
 
     local MainStroke = Instance.new("UIStroke")
     MainStroke.Color = C.PinkLight
     MainStroke.Thickness = 1
-    MainStroke.Transparency = 0.45
+    MainStroke.Transparency = 0.25
     MainStroke.Parent = Main
 
     --==============================================================
@@ -232,8 +232,8 @@ end
     Title.BackgroundTransparency = 1
     Title.Position = UDim2.fromOffset(14, 5)
     Title.Size = UDim2.new(1, -102, 0, 26)
-    Title.Font = Enum.Font.GothamBlack
-    Title.Text = "CHARLINN / BELLA"
+    Title.Font = Enum.Font.GothamBold
+    Title.Text = "CHARLINN  /  BELLA"
     Title.TextColor3 = C.PinkLight
     Title.TextSize = 19
     Title.TextXAlignment = Enum.TextXAlignment.Left
@@ -244,7 +244,7 @@ end
     Subtitle.Position = UDim2.fromOffset(15, 30)
     Subtitle.Size = UDim2.new(1, -105, 0, 18)
     Subtitle.Font = Enum.Font.GothamBold
-    Subtitle.Text = "PAINEL TÁTICO  /  V16"
+    Subtitle.Text = "PAINEL TÁTICO  /  V17"
     Subtitle.TextColor3 = C.Muted
     Subtitle.TextSize = 11
     Subtitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -380,12 +380,12 @@ local function MakeTab(text, x)
     return b
 end
 
-local HSTab = MakeTab("AIMBOT")
+local HSTab = MakeTab("MIRA")
 local ESPTab = MakeTab("ESP")
 local UtilsTab = MakeTab("MOVIMENTO")
 local TeleportTab = MakeTab("TELEPORTE")
 local FarmTab = MakeTab("FARM")
-local KillTab = MakeTab("NPC")
+local KillTab = MakeTab("COMBATE")
 HubUI.ConfigTab = MakeTab("CONFIG")
 
 --==============================================================
@@ -564,10 +564,15 @@ Pages.Size = UDim2.new(1, -141, 1, -80)
     local function Button(parent, text, callback)
         local b = Instance.new("TextButton")
         b.Size = UDim2.new(1, 0, 0, 36)
-        b.BackgroundColor3 = C.Pink
+        b.BackgroundColor3 = C.Panel
         b.BorderSizePixel = 0
         b.AutoButtonColor = true
-        b.Text = text
+        b.Text = ({
+            ["ALIADOS: LIGAR / DESLIGAR"] = "Alternar ESP de aliados",
+            ["INIMIGOS: LIGAR / DESLIGAR"] = "Alternar ESP de inimigos",
+            ["ATUALIZAR ESP"] = "Atualizar marcações",
+            ["➤ TELEPORTAR AO JOGADOR"] = "Teleportar ao selecionado"
+        })[text] or text
         b.TextColor3 = C.White
         b.TextSize = 12
         b.Font = Enum.Font.GothamBold
@@ -581,6 +586,16 @@ Pages.Size = UDim2.new(1, -141, 1, -80)
         stroke.Transparency = 0.6
         stroke.Parent = b
 
+        local function formatState()
+            local upper = string.upper(b.Text)
+            if string.find(upper, "OFF", 1, true) or string.find(upper, "DESATIVADO", 1, true) then
+                b.BackgroundColor3 = C.Panel
+            elseif string.find(upper, " ON", 1, true) or string.find(upper, "[ON]", 1, true) or string.find(upper, "ATIVADO", 1, true) then
+                b.BackgroundColor3 = C.Pink
+            end
+        end
+        b:GetPropertyChangedSignal("Text"):Connect(formatState)
+        formatState()
         RestoreActions[text] = callback
         b.MouseButton1Click:Connect(function()
             if callback then
@@ -642,8 +657,8 @@ Pages.Size = UDim2.new(1, -141, 1, -80)
 
 local HSSection = Section(
     HSPage,
-    "🎀 CHARLINN E BELLA | HS FPS",
-    "Mira na cabeça de NPCs e jogadores, inclusive sentados em veículos." 
+    "Assistência de mira",
+    "Seleção de alvos e filtros de visibilidade." 
 )
 
 HSSection.AutomaticSize = Enum.AutomaticSize.Y
@@ -657,8 +672,7 @@ local MinFOV = 30
 local MaxFOV = 300
 local MaxAimDistance = 300
 
-local HSAimSmoothness = 0.3
-local SupremeAim = {Enabled = true}
+local HSAimSmoothness = 10
 local HSDragging = false
 local HSConnection = nil
 
@@ -703,17 +717,18 @@ FOVStroke.Parent = FOVCircle
 -- MIRA EXCLUSIVA NA CABEÇA
 --==============================================================
 
-local HeadOnlyLabel = Label(HSSection, "♥ MIRA: SOMENTE CABEÇA", 25)
+local HeadOnlyLabel = Label(HSSection, "Ponto da mira: cabeça", 20)
 HeadOnlyLabel.TextColor3 = C.PinkSoft
 
 --==============================================================
 -- TAMANHO DO FOV
 --==============================================================
 
-Label(HSSection, "TAMANHO DO FOV", 25)
+HubUI.AimTuning = Section(HSPage, "Ajustes da mira", "FOV e suavização.")
+Label(HubUI.AimTuning, "Campo de visão (FOV)", 22)
 
 local FOVValue = Label(
-    HSSection,
+    HubUI.AimTuning,
     "100",
     26
 )
@@ -728,7 +743,7 @@ Slider.Size = UDim2.new(1, 0, 0, 22)
 Slider.BackgroundColor3 = C.Background
 Slider.BorderSizePixel = 0
 Slider.Active = true
-Slider.Parent = HSSection
+Slider.Parent = HubUI.AimTuning
 
 Instance.new("UICorner", Slider).CornerRadius = UDim.new(1, 0)
 
@@ -830,51 +845,78 @@ end)
 
 local HSStatus = Label(
     HSSection,
-    "HS: DESATIVADO\nALVOS: TODOS OS PLAYERS + NPCs",
+    "Mira: desativada\nConfigure os filtros",
     42
 )
 
 HSStatus.TextColor3 = C.PinkSoft
 
-local HSTargetMode = {Value = "all", Allies = false, Enemies = true}
+local HSTargetMode = {Value = "all", FriendCheck = true, WallCheck = true, ShowFOV = true, Friends = {}}
+
 function HSTargetMode.refresh()
-    local names = {all = "TODOS", npc = "SOMENTE NPCs", player = "SOMENTE PLAYERS"}
-    HSTargetMode.Button.Text = "🎯 ALVOS: " .. names[HSTargetMode.Value]
-    if HSTargetMode.AlliesButton then
-        HSTargetMode.AlliesButton.Text = HSTargetMode.Allies and "♥ MIRAR EM ALIADOS: ON" or "♡ MIRAR EM ALIADOS: OFF"
-        HSTargetMode.AlliesButton.BackgroundColor3 = HSTargetMode.Allies and C.Pink or C.Panel
-    end
-    if HSTargetMode.EnemiesButton then
-        HSTargetMode.EnemiesButton.Text = HSTargetMode.Enemies and "♥ MIRAR EM INIMIGOS: ON" or "♡ MIRAR EM INIMIGOS: OFF"
-        HSTargetMode.EnemiesButton.BackgroundColor3 = HSTargetMode.Enemies and C.Pink or C.Panel
+    local names = {all = "Todos", npc = "Somente NPCs", player = "Somente jogadores"}
+    HSTargetMode.Button.Text = "Alvos: " .. names[HSTargetMode.Value]
+    for _, item in ipairs({
+        {HSTargetMode.FriendButton, HSTargetMode.FriendCheck, "Friend Check"},
+        {HSTargetMode.WallButton, HSTargetMode.WallCheck, "Wall Check"},
+        {HSTargetMode.FOVButton, HSTargetMode.ShowFOV, "Exibir círculo FOV"}
+    }) do
+        if item[1] then
+            item[1].Text = item[3] .. (item[2] and "  [ON]" or "  [OFF]")
+            item[1].BackgroundColor3 = item[2] and C.Pink or C.Panel
+        end
     end
 end
-HSTargetMode.Button = Button(HSSection, "🎯 ALVOS: TODOS", function()
+function HSTargetMode.clearLock()
+    if HSConnection then HSConnection.Target = nil end
+end
+
+HSTargetMode.Button = Button(HSSection, "Alvos: Todos", function()
     local nextMode = {all = "npc", npc = "player", player = "all"}
     HSTargetMode.Value = nextMode[HSTargetMode.Value]
-    if HSConnection then HSConnection.Target = nil end
+    HSTargetMode.clearLock()
     HSTargetMode.refresh()
 end)
-
-HSTargetMode.AlliesButton = Button(HSSection, "♡ MIRAR EM ALIADOS: OFF", function()
-    HSTargetMode.Allies = not HSTargetMode.Allies
-    if HSConnection then HSConnection.Target = nil end
+HSTargetMode.FriendButton = Button(HSSection, "Friend Check [ON]", function()
+    HSTargetMode.FriendCheck = not HSTargetMode.FriendCheck
+    HSTargetMode.clearLock()
     HSTargetMode.refresh()
 end)
-HSTargetMode.EnemiesButton = Button(HSSection, "♥ MIRAR EM INIMIGOS: ON", function()
-    HSTargetMode.Enemies = not HSTargetMode.Enemies
-    if HSConnection then HSConnection.Target = nil end
+HSTargetMode.WallButton = Button(HSSection, "Wall Check [ON]", function()
+    HSTargetMode.WallCheck = not HSTargetMode.WallCheck
+    HSTargetMode.clearLock()
+    HSTargetMode.refresh()
+end)
+HSTargetMode.FOVButton = Button(HSSection, "Exibir círculo FOV [ON]", function()
+    HSTargetMode.ShowFOV = not HSTargetMode.ShowFOV
+    FOVCircle.Visible = HSEnabled and HSTargetMode.ShowFOV
     HSTargetMode.refresh()
 end)
 HSTargetMode.refresh()
 
+-- Verificação de equipe e de amizade, com consulta fora do RenderStepped.
 function HSTargetMode.acceptPlayer(target)
-    if not target then return true end -- NPCs permanecem no filtro anterior.
+    if not target or not HSTargetMode.FriendCheck then return true end
     local sameTeam = not Player.Neutral and not target.Neutral
-        and Player.Team ~= nil and target.Team == Player.Team
-    if sameTeam then return HSTargetMode.Allies end
-    -- Jogadores de outros times e jogadores sem time.
-    return HSTargetMode.Enemies
+        and Player.Team ~= nil and Player.Team == target.Team
+    if sameTeam then return false end
+    local id = target.UserId
+    local entry = HSTargetMode.Friends[id]
+    if not entry or os.clock() - entry.time > 60 then
+        entry = {time = os.clock(), pending = true}
+        HSTargetMode.Friends[id] = entry
+        task.spawn(function()
+            local ok, friend = pcall(function() return Player:IsFriendsWithAsync(id) end)
+            if not ok then
+                ok, friend = pcall(function() return Player:IsFriendsWith(id) end)
+            end
+            entry.pending = false
+            entry.known = ok and type(friend) == "boolean"
+            entry.friend = entry.known and friend == true
+        end)
+    end
+    -- Enquanto não confirmado, não seleciona o jogador com Friend Check ativo.
+    return not entry.pending and entry.known and not entry.friend
 end
 
 local HSButton
@@ -883,21 +925,23 @@ HSButton = Button(HSSection, "♡ HS: OFF", function()
     HSEnabled = not HSEnabled
 
     if not HSEnabled then
-        HSStatus.Text = "HS: DESATIVADO\nALVOS: TODOS OS PLAYERS + NPCs"
+        HSStatus.Text = "Mira: desativada\nConfigure os filtros"
     else
-        HSStatus.Text = "HS: ATIVADO\nALVOS: TODOS OS PLAYERS + NPCs"
+        HSStatus.Text = "Mira: ativada\nProcurando alvo"
     end
 
     HSButton.Text = HSEnabled
-        and "♥ HS: ON"
-        or "♡ HS: OFF"
+        and "Assistência de mira  [ON]"
+        or "Assistência de mira  [OFF]"
 
     HSButton.BackgroundColor3 = HSEnabled
         and C.Pink
         or C.Panel
 
-    FOVCircle.Visible = HSEnabled
+    FOVCircle.Visible = HSEnabled and HSTargetMode.ShowFOV
 end)
+HSButton.Text = "Assistência de mira  [OFF]"
+HSButton.BackgroundColor3 = C.Panel
 
 --==============================================================
 -- FORÇA DA MIRA | CONTROLE DESLIZANTE 0.3 ATÉ 10
@@ -946,18 +990,19 @@ function Penetration.apply(value)
     Penetration.refresh()
     if AutoSave then AutoSave.save() end
 end
-Penetration.button = Button(HSSection, "♡ PENETRAÇÃO DE OBJETOS: OFF", function()
+HubUI.Advanced = Section(HubUI.ConfigPage, "Disparos no servidor", "Opção de penetração: exige integração com as armas.")
+Penetration.button = Button(HubUI.Advanced, "♡ PENETRAÇÃO DE OBJETOS: OFF", function()
     Penetration.apply(not Penetration.desired)
 end)
-Penetration.status = Label(HSSection, "Exige o módulo de disparos do seu jogo.", 32)
+Penetration.status = Label(HubUI.Advanced, "Exige o módulo de disparos do seu jogo.", 32)
 Penetration.status.TextColor3 = C.PinkSoft
 Penetration.refresh()
 
-Label(HSSection, "🎯 AJUSTE AIMBOT", 25)
+Label(HubUI.AimTuning, "Smooth — 0 instantâneo, 100 suave", 25)
 
 local SmoothValue = Label(
-    HSSection,
-    "AIMBOT: 0.3",
+    HubUI.AimTuning,
+    "Smooth: 0%",
     26
 )
 
@@ -971,7 +1016,7 @@ SmoothSlider.Size = UDim2.new(1, 0, 0, 24)
 SmoothSlider.BackgroundColor3 = C.Background
 SmoothSlider.BorderSizePixel = 0
 SmoothSlider.Active = true
-SmoothSlider.Parent = HSSection
+SmoothSlider.Parent = HubUI.AimTuning
 
 Instance.new("UICorner", SmoothSlider).CornerRadius = UDim.new(1, 0)
 
@@ -996,21 +1041,6 @@ SmoothStroke.Color = C.PinkLight
 SmoothStroke.Thickness = 1
 SmoothStroke.Parent = SmoothKnob
 
-function SupremeAim.refresh()
-    SupremeAim.Button.Text = SupremeAim.Enabled
-        and "♥ AIMBOT SUPREMA: ON"
-        or "♡ AIMBOT SUPREMA: OFF"
-    SupremeAim.Button.BackgroundColor3 = SupremeAim.Enabled and C.Pink or C.Panel
-    SmoothValue.Text = SupremeAim.Enabled
-        and "AIMBOT: SUPREMA | INSTANTÂNEA"
-        or ("AIMBOT: " .. string.format("%.1f", HSAimSmoothness))
-end
-
-SupremeAim.Button = Button(HSSection, "♥ AIMBOT SUPREMA: ON", function()
-    SupremeAim.Enabled = not SupremeAim.Enabled
-    SupremeAim.refresh()
-end)
-
 local function UpdateSmoothness(Value)
     HSAimSmoothness = math.clamp(
         math.floor(Value * 10 + 0.5) / 10,
@@ -1018,13 +1048,13 @@ local function UpdateSmoothness(Value)
         MaxSmoothness
     )
 
-    local Percent = (HSAimSmoothness - MinSmoothness)
+    local Percent = 1 - (HSAimSmoothness - MinSmoothness)
         / (MaxSmoothness - MinSmoothness)
 
     SmoothFill.Size = UDim2.new(Percent, 0, 1, 0)
     SmoothKnob.Position = UDim2.new(Percent, 0, 0.5, 0)
 
-    SupremeAim.refresh()
+    SmoothValue.Text = "Smooth: " .. tostring(math.floor(Percent * 100 + 0.5)) .. "%"
 end
 
 local function MoveSmoothSlider(Position)
@@ -1034,8 +1064,6 @@ local function MoveSmoothSlider(Position)
         return
     end
 
-    -- Ajustar o controle manual desativa o modo instantâneo.
-    SupremeAim.Enabled = false
     local Percent = math.clamp(
         (Position.X - SmoothSlider.AbsolutePosition.X) / Width,
         0,
@@ -1043,7 +1071,7 @@ local function MoveSmoothSlider(Position)
     )
 
     UpdateSmoothness(
-        MinSmoothness + Percent * (MaxSmoothness - MinSmoothness)
+        MaxSmoothness - Percent * (MaxSmoothness - MinSmoothness)
     )
 end
 
@@ -1285,7 +1313,7 @@ local function HSGetBestTarget(PreviousTarget)
                     and ScreenDistance <= BestDistance
                     and WorldDistance <= MaxAimDistance then
 
-                    if HSHasLineOfSight(Model, AimPart) then
+                    if not HSTargetMode.WallCheck or HSHasLineOfSight(Model, AimPart) then
                         if Model == PreviousTarget then
                             return Model, AimPart
                         end
@@ -1329,16 +1357,26 @@ RunService:BindToRenderStep(HSConnection.Name, Enum.RenderPriority.Last.Value, f
         return
     end
 
-    FOVCircle.Visible = true
+    FOVCircle.Visible = HSTargetMode.ShowFOV
 
     local Target, AimPart = HSGetBestTarget(HSConnection.Target)
     HSConnection.Target = Target
-    local statusText = "HS: ATIVADO\n"
+    local statusText = "Mira: ativada\n"
     if Target and AimPart then
         local targetPlayer = Players:GetPlayerFromCharacter(Target)
         statusText = statusText .. (targetPlayer and "PLAYER: " or "NPC: ") .. Target.Name .. " | CABEÇA"
     else
-        statusText = statusText .. "NENHUM ALVO VÁLIDO NO FOV"
+        statusText = statusText .. "Nenhum alvo válido no FOV"
+        if HSTargetMode.FriendCheck then
+            for _, entry in pairs(HSTargetMode.Friends) do
+                if entry.pending then
+                    statusText = "Mira: ativada\nVerificando amizades..."
+                    break
+                elseif not entry.known then
+                    statusText = "Mira: ativada\nFriend Check: amizade não confirmada"
+                end
+            end
+        end
     end
     if HSStatus.Text ~= statusText then HSStatus.Text = statusText end
 
@@ -1350,13 +1388,6 @@ RunService:BindToRenderStep(HSConnection.Name, Enum.RenderPriority.Last.Value, f
             AimPart.Position
         )
 
-        -- SUPREMA: aplica o alinhamento completo neste quadro,
-        -- sem interpolação e sem esperar qualquer intervalo.
-        if SupremeAim.Enabled then
-            Camera.CFrame = Goal
-            return
-        end
-
         -- Quanto maior o ajuste, maior a velocidade de resposta.
         -- Converte 0.3–10.0 em um fator seguro de interpolação.
         -- Compensa a taxa de quadros (30/60/120 FPS).
@@ -1367,9 +1398,10 @@ RunService:BindToRenderStep(HSConnection.Name, Enum.RenderPriority.Last.Value, f
         local Alpha60 = 0.035 + 0.965 * Strength
         local Alpha = math.clamp(1 - (1 - Alpha60) ^ (math.max(DeltaTime, 0) * 60), 0, 1)
         if Strength >= 1 then
-            Alpha = 1
+            Camera.CFrame = Goal
+        else
+            Camera.CFrame = Camera.CFrame:Lerp(Goal, Alpha)
         end
-        Camera.CFrame = Camera.CFrame:Lerp(Goal, Alpha)
     end
 end)
 
@@ -3424,6 +3456,55 @@ end)
 
     TeleportPoints = {}
     -- SALVAMENTO AUTOMATICO (armazenamento local, quando disponivel)
+    HubUI.Settings = {Theme = "Verde", Size = 1, Opacity = 0}
+    HubUI.Palettes = {
+        Verde = {Color3.fromRGB(35,104,73),Color3.fromRGB(91,225,148),Color3.fromRGB(164,236,194)},
+        Azul = {Color3.fromRGB(35,83,122),Color3.fromRGB(100,190,255),Color3.fromRGB(180,218,255)},
+        Violeta = {Color3.fromRGB(93,53,132),Color3.fromRGB(192,140,255),Color3.fromRGB(223,198,255)}
+    }
+    function HubUI.applyStyle()
+        local nextColor = HubUI.Palettes[HubUI.Settings.Theme] or HubUI.Palettes.Verde
+        local former = {C.Pink,C.PinkLight,C.PinkSoft}
+        for _, object in ipairs(Gui:GetDescendants()) do
+            local props = {}
+            if object:IsA("GuiObject") then
+                props = {"BackgroundColor3"}
+                if object:IsA("TextLabel") or object:IsA("TextButton") or object:IsA("TextBox") then table.insert(props, "TextColor3") end
+                if object:IsA("ScrollingFrame") then table.insert(props, "ScrollBarImageColor3") end
+                if object == Main or object == Header or object == TabBar or object:IsA("ScrollingFrame") or (object:IsA("Frame") and string.sub(object.Name,1,8) == "Section_") then
+                    object.BackgroundTransparency = HubUI.Settings.Opacity
+                end
+            elseif object:IsA("UIStroke") then props = {"Color"} end
+            for _, prop in ipairs(props) do
+                for index, oldColor in ipairs(former) do
+                    if object[prop] == oldColor then object[prop] = nextColor[index]; break end
+                end
+            end
+        end
+        C.Pink,C.PinkLight,C.PinkSoft = nextColor[1],nextColor[2],nextColor[3]
+        FOVStroke.Color = C.PinkLight
+        if HubUI.ThemeButton then HubUI.ThemeButton.Text = "Tema: " .. HubUI.Settings.Theme end
+        if HubUI.SizeButton then HubUI.SizeButton.Text = "Tamanho: " .. math.floor(HubUI.Settings.Size * 100 + 0.5) .. "%" end
+        if HubUI.OpacityButton then HubUI.OpacityButton.Text = "Transparência: " .. math.floor(HubUI.Settings.Opacity * 100 + 0.5) .. "%" end
+        if AutoSave and AutoSave.updateScale then AutoSave.updateScale() end
+    end
+    ;(function()
+        local section = Section(HubUI.ConfigPage, "Personalização", "Ajuste o painel sem alterar as funções.")
+        section.LayoutOrder = -90
+        HubUI.ThemeButton = Button(section, "Tema: Verde", function()
+            local nextTheme = {Verde="Azul",Azul="Violeta",Violeta="Verde"}
+            HubUI.Settings.Theme = nextTheme[HubUI.Settings.Theme]
+            HubUI.applyStyle()
+        end)
+        HubUI.SizeButton = Button(section, "Tamanho: 100%", function()
+            HubUI.Settings.Size = HubUI.Settings.Size >= 0.99 and 0.75 or math.min(1, HubUI.Settings.Size + 0.125)
+            HubUI.applyStyle()
+        end)
+        HubUI.OpacityButton = Button(section, "Transparência: 0%", function()
+            HubUI.Settings.Opacity = HubUI.Settings.Opacity >= 0.39 and 0 or HubUI.Settings.Opacity + 0.2
+            HubUI.applyStyle()
+        end)
+    end)()
     AutoSave = {}
     function AutoSave.initialize()
         local http = game:GetService("HttpService")
@@ -3467,8 +3548,8 @@ end)
         function AutoSave.save()
             if loading or not supported or not enabled then return end
             local ok, err = pcall(function()
-                local d = {enabled = true, version = 4, page = CurrentPage,
-                    targetMode = HSTargetMode.Value, aimAllies = HSTargetMode.Allies, aimEnemies = HSTargetMode.Enemies, supreme = SupremeAim.Enabled, penetration = Penetration.desired, hs = HSEnabled, aim = "Head", fov = FOVRadius, smooth = HSAimSmoothness,
+                local d = {enabled = true, version = 4, page = CurrentPage, uiTheme = HubUI.Settings.Theme, uiSize = HubUI.Settings.Size, uiOpacity = HubUI.Settings.Opacity,
+                    targetMode = HSTargetMode.Value, friendCheck = HSTargetMode.FriendCheck, wallCheck = HSTargetMode.WallCheck, showFOV = HSTargetMode.ShowFOV, penetration = Penetration.desired, hs = HSEnabled, aim = "Head", fov = FOVRadius, smooth = HSAimSmoothness,
                     espTeam = ESPTeamEnabled, espEnemy = ESPEnemyEnabled, espNPC = NPCESP.Enabled, espDistance = NPCESP.ShowDistance,
                     teamColor = rgb(TeamColor), enemyColor = rgb(EnemyColor), selectedColor = rgb(SelectedColor),
                     arc = SelectedArc, minimized = minimized, active = {fly = FlyEnabled, noclip = NoclipEnabled, kill = LoopKillEnabled, teleport = TeleportLoopEnabled, farm = FarmLoopAtivo},
@@ -3504,6 +3585,10 @@ end)
                 enabled = d.enabled ~= false
             end
             if ok and type(d) == "table" and enabled then
+                if HubUI.Palettes[d.uiTheme] then HubUI.Settings.Theme = d.uiTheme end
+                HubUI.Settings.Size = math.clamp(tonumber(d.uiSize) or 1, 0.75, 1)
+                HubUI.Settings.Opacity = math.clamp(tonumber(d.uiOpacity) or 0, 0, 0.4)
+                HubUI.applyStyle()
                 Penetration.desired = d.penetration == true
                 Penetration.refresh()
                 task.spawn(function() Penetration.apply(Penetration.desired) end)
@@ -3512,11 +3597,12 @@ end)
                     HSTargetMode.Value = d.targetMode
                     HSTargetMode.refresh()
                 end
-                if type(d.aimAllies) == "boolean" then HSTargetMode.Allies = d.aimAllies end
-                if type(d.aimEnemies) == "boolean" then HSTargetMode.Enemies = d.aimEnemies end
+                if type(d.friendCheck) == "boolean" then HSTargetMode.FriendCheck = d.friendCheck
+                elseif type(d.aimAllies) == "boolean" then HSTargetMode.FriendCheck = not d.aimAllies end
+                if type(d.wallCheck) == "boolean" then HSTargetMode.WallCheck = d.wallCheck end
+                if type(d.showFOV) == "boolean" then HSTargetMode.ShowFOV = d.showFOV end
                 HSTargetMode.refresh()
-                SupremeAim.Enabled = d.supreme ~= false
-                UpdateSmoothness(tonumber(d.smooth) or HSAimSmoothness)
+                UpdateSmoothness(d.supreme == true and 10 or tonumber(d.smooth) or HSAimSmoothness)
                 if type(d.hs) == "boolean" and HSEnabled ~= d.hs then
                     RestoreActions["♡ HS: OFF"]()
                 end
@@ -3682,7 +3768,7 @@ end)
         local scale = math.min(1, math.max(0.1, (viewport.X - 14) / width), math.max(0.1, (viewport.Y - 14) / height))
         Main.Size = UDim2.fromOffset(width, height)
         expandedSize = Main.Size
-        Scale.Scale = scale
+        Scale.Scale = scale * HubUI.Settings.Size
         TabBar.Position = UDim2.fromOffset(11, 69)
         if portrait then
             TabBar.Size = UDim2.new(1, -22, 0, 48)
@@ -3740,6 +3826,15 @@ end)
     end
     end
     HubUI.finishLayout()
+    HSButton.LayoutOrder = 3
+    HSTargetMode.FriendButton.LayoutOrder = 4
+    HSTargetMode.WallButton.LayoutOrder = 5
+    HSTargetMode.Button.LayoutOrder = 6
+    HSTargetMode.FOVButton.LayoutOrder = 7
+    HeadOnlyLabel.LayoutOrder = 8
+    HSStatus.LayoutOrder = 9
+    HSSection.LayoutOrder = 0
+    HubUI.AimTuning.LayoutOrder = 1
     ShowPage(CurrentPage)
     UpdateFarmStatus()
     AutoSave.updateScale()
