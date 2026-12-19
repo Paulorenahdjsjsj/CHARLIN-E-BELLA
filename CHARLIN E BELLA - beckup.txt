@@ -1,4 +1,4 @@
--- CHARLINN E BELLA V15 | ESP DISTÂNCIA
+-- CHARLINN E BELLA V16 | TACTICAL UI
 -- CLIENTE: executar o HUB como antes.
 -- SERVIDOR: colocar este mesmo codigo em ModuleScript CB_Penetration
 -- no ServerScriptService e requerer pelo sistema de armas autorizado.
@@ -138,19 +138,19 @@ end
     --==============================================================
 
     local C = {
-        Background = Color3.fromRGB(25, 7, 20),
-        Panel = Color3.fromRGB(43, 10, 34),
-        Panel2 = Color3.fromRGB(61, 12, 46),
+        Background = Color3.fromRGB(12, 17, 16),
+        Panel = Color3.fromRGB(19, 26, 24),
+        Panel2 = Color3.fromRGB(27, 36, 32),
 
-        Pink = Color3.fromRGB(255, 0, 128),
-        PinkLight = Color3.fromRGB(255, 74, 170),
-        PinkSoft = Color3.fromRGB(255, 160, 210),
+        Pink = Color3.fromRGB(35, 104, 73),
+        PinkLight = Color3.fromRGB(91, 225, 148),
+        PinkSoft = Color3.fromRGB(164, 236, 194),
 
-        White = Color3.fromRGB(255, 245, 251),
-        Muted = Color3.fromRGB(205, 160, 188),
+        White = Color3.fromRGB(232, 242, 236),
+        Muted = Color3.fromRGB(148, 167, 155),
 
-        Green = Color3.fromRGB(95, 235, 155),
-        Red = Color3.fromRGB(255, 85, 115),
+        Green = Color3.fromRGB(91, 225, 148),
+        Red = Color3.fromRGB(245, 108, 108),
     }
 
     --==============================================================
@@ -176,7 +176,6 @@ end
 
     local Scale = Instance.new("UIScale")
     Scale.Scale = 1
-    Scale.Parent = Gui
 
     --==============================================================
     -- JANELA PRINCIPAL
@@ -184,7 +183,7 @@ end
 
     local Main = Instance.new("Frame")
     Main.Name = "Main"
-    Main.Size = UDim2.new(0, 430, 0, 570)
+    Main.Size = UDim2.new(0, 520, 450)
     Main.Position = UDim2.new(0.5, 0, 0.5, 0)
     Main.AnchorPoint = Vector2.new(0.5, 0.5)
     Main.BackgroundColor3 = C.Background
@@ -193,20 +192,21 @@ end
     Main.Visible = true
     Main.Active = true
     Main.Parent = Gui
+    Scale.Parent = Main
 
     local MainSize = Instance.new("UISizeConstraint")
-    MainSize.MinSize = Vector2.new(290, 360)
-    MainSize.MaxSize = Vector2.new(540, 690)
+    MainSize.MinSize = Vector2.new(290, 300)
+    MainSize.MaxSize = Vector2.new(600, 690)
     MainSize.Parent = Main
 
     local MainCorner = Instance.new("UICorner")
-    MainCorner.CornerRadius = UDim.new(0, 18)
+    MainCorner.CornerRadius = UDim.new(0, 5)
     MainCorner.Parent = Main
 
     local MainStroke = Instance.new("UIStroke")
-    MainStroke.Color = C.Pink
-    MainStroke.Thickness = 2
-    MainStroke.Transparency = 0.08
+    MainStroke.Color = C.PinkLight
+    MainStroke.Thickness = 1
+    MainStroke.Transparency = 0.45
     MainStroke.Parent = Main
 
     --==============================================================
@@ -215,38 +215,37 @@ end
 
     local Header = Instance.new("Frame")
     Header.Name = "Header"
-    Header.Size = UDim2.new(1, 0, 0, 82)
+    Header.Size = UDim2.new(1, 0, 0, 58)
     Header.BackgroundColor3 = C.Panel
     Header.BorderSizePixel = 0
     Header.Parent = Main
 
     local HeaderGradient = Instance.new("UIGradient")
     HeaderGradient.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(100, 0, 55)),
-        ColorSequenceKeypoint.new(0.55, C.Pink),
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(115, 0, 75)),
+        ColorSequenceKeypoint.new(0, Color3.fromRGB(225, 235, 229)),
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(166, 185, 174)),
     })
     HeaderGradient.Rotation = 0
     HeaderGradient.Parent = Header
 
     local Title = Instance.new("TextLabel")
     Title.BackgroundTransparency = 1
-    Title.Position = UDim2.fromOffset(14, 8)
-    Title.Size = UDim2.new(1, -100, 0, 34)
+    Title.Position = UDim2.fromOffset(14, 5)
+    Title.Size = UDim2.new(1, -102, 0, 26)
     Title.Font = Enum.Font.GothamBlack
-    Title.Text = "♥ CHARLINN E BELLA"
-    Title.TextColor3 = C.White
-    Title.TextSize = 20
+    Title.Text = "CHARLINN / BELLA"
+    Title.TextColor3 = C.PinkLight
+    Title.TextSize = 19
     Title.TextXAlignment = Enum.TextXAlignment.Left
     Title.Parent = Header
 
     local Subtitle = Instance.new("TextLabel")
     Subtitle.BackgroundTransparency = 1
-    Subtitle.Position = UDim2.fromOffset(16, 43)
-    Subtitle.Size = UDim2.new(1, -105, 0, 22)
+    Subtitle.Position = UDim2.fromOffset(15, 30)
+    Subtitle.Size = UDim2.new(1, -105, 0, 18)
     Subtitle.Font = Enum.Font.GothamBold
-    Subtitle.Text = "TIPO CENA DE NOVELA"
-    Subtitle.TextColor3 = C.White
+    Subtitle.Text = "PAINEL TÁTICO  /  V16"
+    Subtitle.TextColor3 = C.Muted
     Subtitle.TextSize = 11
     Subtitle.TextXAlignment = Enum.TextXAlignment.Left
     Subtitle.Parent = Header
@@ -259,15 +258,15 @@ end
     Minimize.Name = "Minimize"
     Minimize.Size = UDim2.fromOffset(34, 34)
     Minimize.Position = UDim2.new(1, -78, 0, 12)
-    Minimize.BackgroundColor3 = C.Pink
-    Minimize.Text = "♥"
+    Minimize.BackgroundColor3 = C.Panel2
+    Minimize.Text = "—"
     Minimize.TextColor3 = C.White
     Minimize.TextSize = 20
     Minimize.Font = Enum.Font.GothamBlack
     Minimize.AutoButtonColor = true
     Minimize.Parent = Header
 
-    Instance.new("UICorner", Minimize).CornerRadius = UDim.new(1, 0)
+    Instance.new("UICorner", Minimize).CornerRadius = UDim.new(0, 4)
 
     local MinimizeStroke = Instance.new("UIStroke")
     MinimizeStroke.Color = C.PinkSoft
@@ -282,14 +281,14 @@ end
     Close.Name = "Close"
     Close.Size = UDim2.fromOffset(34, 34)
     Close.Position = UDim2.new(1, -39, 0, 12)
-    Close.BackgroundColor3 = Color3.fromRGB(130, 0, 65)
+    Close.BackgroundColor3 = Color3.fromRGB(61, 39, 39)
     Close.Text = "×"
     Close.TextColor3 = C.White
     Close.TextSize = 24
     Close.Font = Enum.Font.GothamBlack
     Close.Parent = Header
 
-    Instance.new("UICorner", Close).CornerRadius = UDim.new(0, 10)
+    Instance.new("UICorner", Close).CornerRadius = UDim.new(0, 4)
 
     --==============================================================
     -- CORAÇÃO FLUTUANTE
@@ -302,9 +301,9 @@ end
     HeartButton.AnchorPoint = Vector2.new(0, 0)
     HeartButton.BackgroundColor3 = C.Pink
     HeartButton.BorderSizePixel = 0
-    HeartButton.Text = "♥"
+    HeartButton.Text = "CB"
     HeartButton.TextColor3 = C.White
-    HeartButton.TextSize = 29
+    HeartButton.TextSize = 17
     HeartButton.Font = Enum.Font.GothamBlack
     HeartButton.Visible = false
     HeartButton.Active = true
@@ -313,7 +312,7 @@ end
     HeartButton.Parent = Gui
 
     local HeartCorner = Instance.new("UICorner")
-    HeartCorner.CornerRadius = UDim.new(1, 0)
+    HeartCorner.CornerRadius = UDim.new(0, 6)
     HeartCorner.Parent = HeartButton
 
     local HeartStroke = Instance.new("UIStroke")
@@ -327,20 +326,20 @@ end
 
 local TabBar = Instance.new("ScrollingFrame")
 TabBar.Name = "TabBar"
-TabBar.Position = UDim2.fromOffset(10, 91)
-TabBar.Size = UDim2.new(1, -20, 0, 46)
+TabBar.Position = UDim2.fromOffset(11, 69)
+TabBar.Size = UDim2.new(0, 112, 1, -80)
 TabBar.BackgroundColor3 = C.Panel
 TabBar.BorderSizePixel = 0
 TabBar.ScrollBarThickness = 3
 TabBar.ScrollBarImageColor3 = C.Pink
-TabBar.ScrollingDirection = Enum.ScrollingDirection.X
-TabBar.AutomaticCanvasSize = Enum.AutomaticSize.X
+TabBar.ScrollingDirection = Enum.ScrollingDirection.Y
+TabBar.AutomaticCanvasSize = Enum.AutomaticSize.Y
 TabBar.CanvasSize = UDim2.new(0, 0, 0, 0)
 TabBar.ElasticBehavior = Enum.ElasticBehavior.WhenScrollable
 TabBar.Active = true
 TabBar.Parent = Main
 
-Instance.new("UICorner", TabBar).CornerRadius = UDim.new(0, 12)
+Instance.new("UICorner", TabBar).CornerRadius = UDim.new(0, 4)
 
 local TabPadding = Instance.new("UIPadding")
 TabPadding.PaddingLeft = UDim.new(0, 5)
@@ -350,42 +349,44 @@ TabPadding.PaddingBottom = UDim.new(0, 4)
 TabPadding.Parent = TabBar
 
 local TabLayout = Instance.new("UIListLayout")
-TabLayout.FillDirection = Enum.FillDirection.Horizontal
+TabLayout.FillDirection = Enum.FillDirection.Vertical
 TabLayout.HorizontalAlignment = Enum.HorizontalAlignment.Left
-TabLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+TabLayout.VerticalAlignment = Enum.VerticalAlignment.Top
 TabLayout.SortOrder = Enum.SortOrder.LayoutOrder
-TabLayout.Padding = UDim.new(0, 8)
+TabLayout.Padding = UDim.new(0, 5)
 TabLayout.Parent = TabBar
 
 local TabCount = 0
+local HubUI = {}
 
 local function MakeTab(text, x)
     TabCount = TabCount + 1
 
     local b = Instance.new("TextButton")
     b.Name = "Tab_" .. TabCount
-    b.Size = UDim2.new(0, 100, 1, -8)
+    b.Size = UDim2.new(1, -2, 0, 38)
     b.BackgroundColor3 = C.Panel2
     b.BorderSizePixel = 0
     b.Text = text
     b.TextColor3 = C.Muted
-    b.TextSize = 11
-    b.Font = Enum.Font.GothamBlack
+    b.TextSize = 12
+    b.Font = Enum.Font.GothamBold
     b.LayoutOrder = TabCount
     b.AutoButtonColor = true
     b.Parent = TabBar
 
-    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 9)
+    Instance.new("UICorner", b).CornerRadius = UDim.new(0, 3)
 
     return b
 end
 
-local KillTab = MakeTab("☠ KILL")
-local FarmTab = MakeTab("♡ FARM")
-local TeleportTab = MakeTab("➤ TP")
-local UtilsTab = MakeTab("🛠 UTILS")
-local ESPTab = MakeTab("🎯 ESP")
-    local HSTab = MakeTab("♥ AIMBOT" )
+local HSTab = MakeTab("AIMBOT")
+local ESPTab = MakeTab("ESP")
+local UtilsTab = MakeTab("MOVIMENTO")
+local TeleportTab = MakeTab("TELEPORTE")
+local FarmTab = MakeTab("FARM")
+local KillTab = MakeTab("NPC")
+HubUI.ConfigTab = MakeTab("CONFIG")
 
 --==============================================================
 -- ROLAGEM HORIZONTAL PELO MOUSE
@@ -404,7 +405,7 @@ UIS.InputChanged:Connect(function(input)
             and mousePosition.Y >= barPosition.Y
             and mousePosition.Y <= barPosition.Y + barSize.Y
 
-        if dentro then
+        if dentro and TabBar.ScrollingDirection == Enum.ScrollingDirection.X then
             local maxScroll = math.max(
                 0,
                 TabBar.AbsoluteCanvasSize.X - TabBar.AbsoluteSize.X
@@ -422,8 +423,8 @@ UIS.InputChanged:Connect(function(input)
 end)
     local Pages = Instance.new("Frame")
     Pages.Name = "Pages"
-   Pages.Position = UDim2.fromOffset(10, 148)
-Pages.Size = UDim2.new(1, -20, 1, -158)
+   Pages.Position = UDim2.fromOffset(130, 69)
+Pages.Size = UDim2.new(1, -141, 1, -80)
     Pages.BackgroundTransparency = 1
     Pages.Parent = Main
 
@@ -435,23 +436,23 @@ Pages.Size = UDim2.new(1, -20, 1, -158)
         local page = Instance.new("ScrollingFrame")
         page.Name = name
         page.Size = UDim2.fromScale(1, 1)
-        page.BackgroundColor3 = C.Panel
+        page.BackgroundColor3 = C.Background
         page.BorderSizePixel = 0
         page.ScrollBarThickness = 4
         page.ScrollBarImageColor3 = C.PinkLight
         page.AutomaticCanvasSize = Enum.AutomaticSize.Y
-        page.CanvasSize = UDim2.new(0, 0, 0, 900)
+        page.CanvasSize = UDim2.new(0, 0, 0, 0)
         page.Visible = false
         page.Active = true
         page.Parent = Pages
 
-        Instance.new("UICorner", page).CornerRadius = UDim.new(0, 12)
+        Instance.new("UICorner", page).CornerRadius = UDim.new(0, 4)
 
         local padding = Instance.new("UIPadding")
-        padding.PaddingTop = UDim.new(0, 12)
-        padding.PaddingBottom = UDim.new(0, 12)
-        padding.PaddingLeft = UDim.new(0, 12)
-        padding.PaddingRight = UDim.new(0, 12)
+        padding.PaddingTop = UDim.new(0, 5)
+        padding.PaddingBottom = UDim.new(0, 5)
+        padding.PaddingLeft = UDim.new(0, 5)
+        padding.PaddingRight = UDim.new(0, 5)
         padding.Parent = page
 
         local layout = Instance.new("UIListLayout")
@@ -468,72 +469,39 @@ Pages.Size = UDim2.new(1, -20, 1, -158)
     local UtilsPage = MakePage("UtilsPage")
     local ESPPage = MakePage("ESPPage")
     local HSPage = MakePage("HSPage")
+    HubUI.ConfigPage = MakePage("ConfigPage")
     UtilsPage.Visible = false
     TeleportPage.Visible = false
 
     KillPage.Visible = true
     FarmPage.Visible = false
 
-    local CurrentPage = "kill"
+    HubUI.Categories = {
+        hs = {Tab = HSTab, Page = HSPage},
+        esp = {Tab = ESPTab, Page = ESPPage},
+        utils = {Tab = UtilsTab, Page = UtilsPage},
+        teleport = {Tab = TeleportTab, Page = TeleportPage},
+        farm = {Tab = FarmTab, Page = FarmPage},
+        kill = {Tab = KillTab, Page = KillPage},
+        config = {Tab = HubUI.ConfigTab, Page = HubUI.ConfigPage}
+    }
+    local CurrentPage = "hs"
     local function ShowPage(which)
+        if not HubUI.Categories[which] then which = "hs" end
         CurrentPage = which
-
-
-
-        KillPage.Visible = which == "kill"
-        FarmPage.Visible = which == "farm"
-        TeleportPage.Visible = which == "teleport"
-        UtilsPage.Visible = which == "utils"
-
-        KillPage.CanvasPosition = Vector2.new(0, 0)
-        FarmPage.CanvasPosition = Vector2.new(0, 0)
-        TeleportPage.CanvasPosition = Vector2.new(0, 0)
-        UtilsPage.CanvasPosition = Vector2.new(0, 0)
-
-        KillTab.BackgroundColor3 = which == "kill" and C.Pink or C.Panel2
-        FarmTab.BackgroundColor3 = which == "farm" and C.Pink or C.Panel2
-        TeleportTab.BackgroundColor3 = which == "teleport" and C.Pink or C.Panel2
-        UtilsTab.BackgroundColor3 = which == "utils" and C.Pink or C.Panel2
-
-
-        ESPPage.Visible = which == "esp"
-        ESPPage.CanvasPosition = Vector2.new(0, 0)
-
-        ESPTab.BackgroundColor3 = which == "esp" and C.Pink or C.Panel2
-        ESPTab.TextColor3 = which == "esp" and C.White or C.Muted
-
-        KillTab.TextColor3 = which == "kill" and C.White or C.Muted
-        FarmTab.TextColor3 = which == "farm" and C.White or C.Muted
-        TeleportTab.TextColor3 = which == "teleport" and C.White or C.Muted
-        UtilsTab.TextColor3 = which == "utils" and C.White or C.Muted
-        HSPage.Visible = which == "hs"
-HSPage.CanvasPosition = Vector2.new(0, 0)
-
-HSTab.BackgroundColor3 = which == "hs" and C.Pink or C.Panel2
-HSTab.TextColor3 = which == "hs" and C.White or C.Muted
-
+        for key, category in pairs(HubUI.Categories) do
+            local active = key == which
+            category.Page.Visible = active
+            category.Tab.BackgroundColor3 = active and C.Pink or C.Panel2
+            category.Tab.TextColor3 = active and C.White or C.Muted
+        end
     end
 
-    KillTab.MouseButton1Click:Connect(function()
-        ShowPage("kill")
-    end)
+    for key, category in pairs(HubUI.Categories) do
+        local pageKey = key
+        category.Tab.MouseButton1Click:Connect(function() ShowPage(pageKey) end)
+    end
 
-    FarmTab.MouseButton1Click:Connect(function()
-        ShowPage("farm")
-    end)
-
-    TeleportTab.MouseButton1Click:Connect(function()
-        ShowPage("teleport")
-    end)
-    UtilsTab.MouseButton1Click:Connect(function()
-        ShowPage("utils")
-    end)
-HSTab.MouseButton1Click:Connect(function()
-    ShowPage("hs")
-end)
-    ESPTab.MouseButton1Click:Connect(function()
-        ShowPage("esp")
-    end)
     --==============================================================
     -- COMPONENTES
     --==============================================================
@@ -554,31 +522,16 @@ end)
     end
 
     local function Section(parent, title, description)
-        local height = 250
-
-        if string.find(string.upper(title), "KILL NPC") then
-            height = 315
-        elseif string.find(string.upper(title), "ROTA DE FARM") then
-
-            elseif string.find(string.upper(title), "TELEPORT") then
-        height = 390
-            height = 235
-        elseif string.find(string.upper(title), "ESPECIAL AUTOMÁTICO") then
-            height = 300
-        elseif string.find(string.upper(title), "CONTROLE DO FARM") then
-            height = 220
-        end
-
         local frame = Instance.new("Frame")
         frame.Name = "Section_" .. string.gsub(title, "%W", "")
-        frame.Size = UDim2.new(1, -2, 0, height)
-        frame.AutomaticSize = Enum.AutomaticSize.None
+        frame.Size = UDim2.new(1, -2, 0, 0)
+        frame.AutomaticSize = Enum.AutomaticSize.Y
         frame.BackgroundColor3 = C.Panel2
         frame.BorderSizePixel = 0
         frame.ClipsDescendants = false
         frame.Parent = parent
 
-        Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 10)
+        Instance.new("UICorner", frame).CornerRadius = UDim.new(0, 4)
 
         local pad = Instance.new("UIPadding")
         pad.PaddingTop = UDim.new(0, 9)
@@ -594,6 +547,8 @@ end)
 
         local titleLabel = Label(frame, title, 22)
         titleLabel.LayoutOrder = 1
+        titleLabel.TextColor3 = C.PinkLight
+        titleLabel.TextSize = 13
 
         local desc = Label(frame, description, 30)
         desc.LayoutOrder = 2
@@ -608,22 +563,22 @@ end)
     local RestoreActions = {}
     local function Button(parent, text, callback)
         local b = Instance.new("TextButton")
-        b.Size = UDim2.new(1, 0, 0, 40)
+        b.Size = UDim2.new(1, 0, 0, 36)
         b.BackgroundColor3 = C.Pink
         b.BorderSizePixel = 0
         b.AutoButtonColor = true
         b.Text = text
         b.TextColor3 = C.White
         b.TextSize = 12
-        b.Font = Enum.Font.GothamBlack
+        b.Font = Enum.Font.GothamBold
         b.Parent = parent
 
-        Instance.new("UICorner", b).CornerRadius = UDim.new(0, 9)
+        Instance.new("UICorner", b).CornerRadius = UDim.new(0, 3)
 
         local stroke = Instance.new("UIStroke")
         stroke.Color = C.PinkLight
         stroke.Thickness = 1
-        stroke.Transparency = 0.2
+        stroke.Transparency = 0.6
         stroke.Parent = b
 
         RestoreActions[text] = callback
@@ -655,7 +610,7 @@ end)
         box.ClearTextOnFocus = false
         box.Parent = parent
 
-        Instance.new("UICorner", box).CornerRadius = UDim.new(0, 8)
+        Instance.new("UICorner", box).CornerRadius = UDim.new(0, 3)
 
         return box
     end
@@ -1882,7 +1837,7 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
     )
 
     -- Aumenta a altura da seção para comportar os controles.
-    UtilsSection.Size = UDim2.new(1, -2, 0, 570)
+    UtilsSection.Size = UDim2.new(1, -2, 0, 0)
 
     --==============================================================
     -- CONFIGURAÇÕES
@@ -2383,7 +2338,7 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
     -- UTILS | TELEPORTE POR NOME / APELIDO
     --==============================================================
     ;(function()
-        local section = Section(UtilsPage, "➤ TP PARA JOGADOR", "Digite as primeiras 4 letras do nome ou apelido.")
+        local section = Section(TeleportPage, "➤ TP PARA JOGADOR", "Digite as primeiras 4 letras do nome ou apelido.")
         section.LayoutOrder = -50
         section.Size = UDim2.new(1, -2, 0, 0)
         section.AutomaticSize = Enum.AutomaticSize.Y
@@ -2908,7 +2863,7 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
 --==============================================================
 
 local ArcSection = Section(
-    UtilsPage,
+    HubUI.ConfigPage,
     "♡ CHARLINN | ARCOS ROSA",
     "Escolha um estilo de arco para acompanhar seus pés."
 )
@@ -2966,17 +2921,17 @@ local function CreatePinkArc(style)
             Part.Shape = Enum.PartType.Ball
             Part.Size = Vector3.new(0.35, 0.35, 0.35)
             Part.Material = Enum.Material.SmoothPlastic
-            Part.Color = C.Pink
+            Part.Color = Color3.fromRGB(255, 0, 128)
 
         elseif style == "Colmeia" then
             Part.Size = Vector3.new(0.28, 0.18, 0.48)
             Part.Material = Enum.Material.SmoothPlastic
-            Part.Color = i % 2 == 0 and C.Pink or C.PinkSoft
+            Part.Color = i % 2 == 0 and Color3.fromRGB(255, 0, 128) or Color3.fromRGB(255, 160, 210)
 
         elseif style == "Brilhante" then
             Part.Size = Vector3.new(0.16, 0.16, 0.55)
             Part.Material = Enum.Material.Neon
-            Part.Color = i % 2 == 0 and C.PinkLight or C.White
+            Part.Color = i % 2 == 0 and Color3.fromRGB(255, 74, 170) or Color3.fromRGB(255, 245, 251)
         end
 
         Part.CFrame = Root.CFrame * CFrame.new(
@@ -3484,7 +3439,7 @@ end)
         local loading = true
         local enabled = true
         local supported = type(readfile) == "function" and type(writefile) == "function"
-        local section = Section(UtilsPage, "SALVAMENTO AUTOMÁTICO", "Guarda suas preferências locais.")
+        local section = Section(HubUI.ConfigPage, "SALVAMENTO AUTOMÁTICO", "Guarda suas preferências locais.")
         section.LayoutOrder = -100
         section.AutomaticSize = Enum.AutomaticSize.Y
         section.Size = UDim2.new(1, -2, 0, 0)
@@ -3574,10 +3529,7 @@ end)
                 SelectedColor = restoreColor(d.selectedColor, SelectedColor)
                 UpdateESP()
                 UpdateESPStatus()
-                if type(d.size) == "table" and #d.size == 4 then
-                    pcall(function() Main.Size = UDim2.new(table.unpack(d.size)) end)
-                end
-                if table.find({"kill", "farm", "teleport", "utils", "esp", "hs"}, d.page) then
+                if table.find({"kill", "farm", "teleport", "utils", "esp", "hs", "config"}, d.page) then
                     CurrentPage = d.page
                 end
                 for i, field in ipairs(fields) do
@@ -3725,7 +3677,34 @@ end)
         local camera = workspace.CurrentCamera
         if not camera then return end
         local viewport = camera.ViewportSize
-        Scale.Scale = math.min(1, math.max(0.1, (viewport.X - 12) / 430), math.max(0.1, (viewport.Y - 12) / 570))
+        local portrait = viewport.X < viewport.Y
+        local width, height = portrait and 420 or 520, portrait and 570 or 450
+        local scale = math.min(1, math.max(0.1, (viewport.X - 14) / width), math.max(0.1, (viewport.Y - 14) / height))
+        Main.Size = UDim2.fromOffset(width, height)
+        expandedSize = Main.Size
+        Scale.Scale = scale
+        TabBar.Position = UDim2.fromOffset(11, 69)
+        if portrait then
+            TabBar.Size = UDim2.new(1, -22, 0, 48)
+            TabBar.ScrollingDirection = Enum.ScrollingDirection.X
+            TabBar.AutomaticCanvasSize = Enum.AutomaticSize.X
+            TabLayout.FillDirection = Enum.FillDirection.Horizontal
+            TabLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+            Pages.Position = UDim2.fromOffset(11, 124)
+            Pages.Size = UDim2.new(1, -22, 1, -135)
+        else
+            TabBar.Size = UDim2.new(0, 112, 1, -80)
+            TabBar.ScrollingDirection = Enum.ScrollingDirection.Y
+            TabBar.AutomaticCanvasSize = Enum.AutomaticSize.Y
+            TabLayout.FillDirection = Enum.FillDirection.Vertical
+            TabLayout.VerticalAlignment = Enum.VerticalAlignment.Top
+            Pages.Position = UDim2.fromOffset(130, 69)
+            Pages.Size = UDim2.new(1, -141, 1, -80)
+        end
+        for _, category in pairs(HubUI.Categories) do
+            category.Tab.Size = portrait and UDim2.fromOffset(105, 38) or UDim2.new(1, -2, 0, 38)
+        end
+        TabBar.CanvasPosition = Vector2.zero
     end
 
     if workspace.CurrentCamera then
@@ -3745,6 +3724,22 @@ end)
     -- INICIALIZAÇÃO
     --==============================================================
 
+    function HubUI.finishLayout()
+    for _, category in pairs(HubUI.Categories) do
+        for _, section in ipairs(category.Page:GetChildren()) do
+            if section:IsA("Frame") then
+                local order = 0
+                for _, control in ipairs(section:GetChildren()) do
+                    if control:IsA("GuiObject") then
+                        order = order + 1
+                        control.LayoutOrder = order
+                    end
+                end
+            end
+        end
+    end
+    end
+    HubUI.finishLayout()
     ShowPage(CurrentPage)
     UpdateFarmStatus()
     AutoSave.updateScale()
