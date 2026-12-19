@@ -602,7 +602,7 @@ end)
 local HSSection = Section(
     HSPage,
     "🎀 CHARLINN E BELLA | HS FPS",
-    "Mira assistida para NPCs e jogadores do seu próprio jogo."
+    "Mira na cabeça de NPCs e jogadores, inclusive sentados em veículos." 
 )
 
 HSSection.AutomaticSize = Enum.AutomaticSize.Y
@@ -1024,36 +1024,45 @@ end
 
 local function HSHasLineOfSight(Model, AimPart)
     local Camera = workspace.CurrentCamera
+    if not Camera or not Model or not AimPart then return false end
 
-    if not Camera or not Model or not AimPart then
-        return false
-    end
+    local Humanoid = Model:FindFirstChildOfClass("Humanoid")
+    local Seat = Humanoid and Humanoid.SeatPart
+    local Vehicle = Seat and Seat:FindFirstAncestorOfClass("Model")
+    local Filter = {}
+    if Player.Character then table.insert(Filter, Player.Character) end
 
     local Params = RaycastParams.new()
     Params.FilterType = Enum.RaycastFilterType.Exclude
-    Params.FilterDescendantsInstances = {
-        Player.Character
-    }
     Params.IgnoreWater = true
-
     local Origin = Camera.CFrame.Position
     local Direction = AimPart.Position - Origin
 
-    local Result = workspace:Raycast(
-        Origin,
-        Direction,
-        Params
-    )
+    -- Permite a visibilidade através dos vidros transparentes do veículo
+    -- do alvo, sem ignorar paredes, carroceria opaca ou obstáculos externos.
+    for _ = 1, 8 do
+        Params.FilterDescendantsInstances = Filter
+        local Result = workspace:Raycast(Origin, Direction, Params)
+        if not Result then return true end
+        local Hit = Result.Instance
+        if Hit == AimPart then return true end
+        if Hit:IsDescendantOf(Model) then return false end
 
-    return Result ~= nil
-        and Result.Instance:IsDescendantOf(Model)
+        local IsVehicleGlass = Seat and Hit:IsA("BasePart")
+            and (Hit.Transparency >= 0.5 or Hit.Material == Enum.Material.Glass)
+            and (Hit.AssemblyRootPart == Seat.AssemblyRootPart
+                or (Vehicle and Hit:IsDescendantOf(Vehicle)))
+        if not IsVehicleGlass then return false end
+        table.insert(Filter, Hit)
+    end
+    return false
 end
 
 --==============================================================
 -- ESCOLHER ALVO MAIS PRÓXIMO DO CENTRO DO FOV
 --==============================================================
 
-local function HSGetBestTarget()
+local function HSGetBestTarget(PreviousTarget)
     local Camera = workspace.CurrentCamera
 
     if not Camera then
@@ -1066,7 +1075,17 @@ local function HSGetBestTarget()
     local BestPart = nil
     local BestDistance = FOVRadius
 
-    for _, TargetData in ipairs(HSGetTargets()) do
+    local Targets = HSGetTargets()
+    if PreviousTarget then
+        for Index, TargetData in ipairs(Targets) do
+            if TargetData.Model == PreviousTarget then
+                table.remove(Targets, Index)
+                table.insert(Targets, 1, TargetData)
+                break
+            end
+        end
+    end
+    for _, TargetData in ipairs(Targets) do
         local Model = TargetData.Model
         local TargetPlayer = TargetData.Player
 
@@ -1091,6 +1110,9 @@ local function HSGetBestTarget()
                     and WorldDistance <= MaxAimDistance then
 
                     if HSHasLineOfSight(Model, AimPart) then
+                        if Model == PreviousTarget then
+                            return Model, AimPart
+                        end
                         BestDistance = ScreenDistance
                         BestModel = Model
                         BestPart = AimPart
@@ -1107,10 +1129,14 @@ end
 -- ATUALIZAÇÃO DA MIRA E DO FOV
 --==============================================================
 
-HSConnection = RunService.RenderStepped:Connect(function(DeltaTime)
+HSConnection = {Name = "CHARLINN_BELLA_HS_" .. tostring(Player.UserId), Target = nil}
+RunService:UnbindFromRenderStep(HSConnection.Name)
+-- Executa após as atualizações convencionais da câmera para corrigir
+-- desvios visuais do recuo antes da renderização.
+RunService:BindToRenderStep(HSConnection.Name, Enum.RenderPriority.Last.Value, function(DeltaTime)
     local Camera = workspace.CurrentCamera
 
-    if not Camera then
+    if not Camera or not HSOverlay.Parent or not Gui.Parent then
         return
     end
 
@@ -1122,13 +1148,15 @@ HSConnection = RunService.RenderStepped:Connect(function(DeltaTime)
     )
 
     if not HSEnabled then
+        HSConnection.Target = nil
         FOVCircle.Visible = false
         return
     end
 
     FOVCircle.Visible = true
 
-    local Target, AimPart = HSGetBestTarget()
+    local Target, AimPart = HSGetBestTarget(HSConnection.Target)
+    HSConnection.Target = Target
 
     if Target and AimPart then
         local Origin = Camera.CFrame.Position
@@ -1163,7 +1191,7 @@ local function StopHS()
     HSDragging = false
 
     if HSConnection then
-        HSConnection:Disconnect()
+        RunService:UnbindFromRenderStep(HSConnection.Name)
         HSConnection = nil
     end
 
@@ -1171,6 +1199,8 @@ local function StopHS()
         HSOverlay:Destroy()
     end
 end
+
+Gui.Destroying:Connect(StopHS)
 
 --==============================================================
 -- INICIALIZAÇÃO HS
