@@ -1,10 +1,14 @@
--- CHARLINN E BELLA V31 | ROSA NEON + KILL NPC LOCAL
+-- CHARLINN E BELLA V32 | SORTE (DADOS DE TESTE) + ROSA NEON
 -- CLIENTE: executar o HUB como antes.
 -- SERVIDOR: colocar este mesmo codigo em ModuleScript CB_Penetration
 -- no ServerScriptService e requerer pelo sistema de armas autorizado.
 -- Somente o servidor pode habilitar a penetracao real de objetos.
 -- A funcao retornada no servidor e Cast(player, origin, direction, ignored).
 -- O HUB isolado nao instala codigo no servidor.
+-- SORTE: neste mesmo arquivo, use também um ModuleScript chamado CB_DiceLuck
+-- em ServerScriptService. O servidor do seu jogo deve requerer o módulo e chamar
+-- Dice.Roll(player) apenas após validar uma jogada. Configurações de sorte
+-- ficam restritas a testes no Studio e, opcionalmente, a servidor privado autorizado.
 -- KILL NPC: prévia local quando o serviço não existe.
 -- Para efeitos reais no jogo próprio, o Script opcional CB_NPCControl no servidor
 -- processa NPCs marcados com a tag CB_KillNPC. Não requer penetração.
@@ -27,6 +31,52 @@ if game:GetService("RunService"):IsServer() then
         return RunService:IsStudio()
             or (game.CreatorType == Enum.CreatorType.User and game.CreatorId == player.UserId)
             or authorizedIds[player.UserId] == true
+    end
+
+    -- Dados de teste independentes do sistema de armas.
+    if script.Name=="CB_DiceLuck" then
+        local Dice={}
+        local rng=Random.new()
+        local configs={}
+        -- Habilite apenas em um servidor privado de teste do seu próprio jogo.
+        local ALLOW_PRIVATE_TESTS=false
+        local function testAllowed(player)
+            if RunService:IsStudio() then return true end
+            return ALLOW_PRIVATE_TESTS and game.PrivateServerId~="" and game.PrivateServerOwnerId==player.UserId and authorized(player)
+        end
+        local function validNumber(v,min,max)
+            return type(v)=="number" and v==v and v>=min and v<=max
+        end
+        local remote=ReplicatedStorage:FindFirstChild("CB_DiceLuck")
+        if not remote then
+            remote=Instance.new("RemoteFunction")
+            remote.Name="CB_DiceLuck"
+            remote.Parent=ReplicatedStorage
+        end
+        assert(remote:IsA("RemoteFunction"),"CB_DiceLuck deve ser RemoteFunction")
+        remote.OnServerInvoke=function(player,mode,chance,forced)
+            if not testAllowed(player) then return false,"Disponível somente em teste autorizado." end
+            if mode~="normal" and mode~="weighted" and mode~="high" and mode~="forced" then return false,"Modo inválido." end
+            if not validNumber(chance,0,100) or not validNumber(forced,1,6) or forced%1~=0 then return false,"Valor inválido." end
+            if mode=="normal" then configs[player]=nil else configs[player]={Mode=mode,Chance=chance,Forced=forced} end
+            return true,"Configuração de teste aplicada."
+        end
+        function Dice.Roll(player)
+            local config=configs[player]
+            if not config or not testAllowed(player) then return rng:NextInteger(1,6) end
+            if config.Mode=="forced" then return config.Forced end
+            if config.Mode=="weighted" then
+                if config.Chance>=100 or rng:NextNumber(0,100)<config.Chance then return 6 end
+                return rng:NextInteger(1,5)
+            end
+            if config.Mode=="high" then
+                if rng:NextNumber()<0.8 then return rng:NextInteger(4,6) end
+                return rng:NextInteger(1,3)
+            end
+            return rng:NextInteger(1,6)
+        end
+        Players.PlayerRemoving:Connect(function(player) configs[player]=nil end)
+        return Dice
     end
 
     -- Serviço independente do sistema de armas.
@@ -420,7 +470,7 @@ end
     Subtitle.Position = UDim2.fromOffset(15, 30)
     Subtitle.Size = UDim2.new(1, -105, 0, 18)
     Subtitle.Font = Enum.Font.GothamBold
-    Subtitle.Text = "NEON EDITION  /  V31"
+    Subtitle.Text = "NEON EDITION  /  V32"
     Subtitle.TextColor3 = C.Muted
     Subtitle.TextSize = 11
     Subtitle.TextXAlignment = Enum.TextXAlignment.Left
@@ -577,6 +627,7 @@ local UtilsTab = MakeTab("🕊")
 HubUI.FarmTab = MakeTab("🌾")
 HubUI.KillTab = MakeTab("⚔")
 HubUI.TPTab = MakeTab("📍")
+HubUI.LuckTab = MakeTab("🍀")
 HubUI.ConfigTab = MakeTab("⚙")
 
 --==============================================================
@@ -660,6 +711,7 @@ Pages.Size = UDim2.new(1, -88, 1, -80)
     HubUI.FarmPage = MakePage("FarmPage")
     HubUI.KillPage = MakePage("KillPage")
     HubUI.TPPage = MakePage("TPFlightPage")
+    HubUI.LuckPage = MakePage("LuckPage")
     HubUI.ConfigPage = MakePage("ConfigPage")
     UtilsPage.Visible = false
 
@@ -670,6 +722,7 @@ Pages.Size = UDim2.new(1, -88, 1, -80)
         farm = {Tab = HubUI.FarmTab, Page = HubUI.FarmPage},
         kill = {Tab = HubUI.KillTab, Page = HubUI.KillPage},
         tp = {Tab = HubUI.TPTab, Page = HubUI.TPPage},
+        luck = {Tab = HubUI.LuckTab, Page = HubUI.LuckPage},
         config = {Tab = HubUI.ConfigTab, Page = HubUI.ConfigPage}
     }
     local CurrentPage = "hs"
@@ -3355,6 +3408,99 @@ print("[CHARLINN PINK] HS FPS CARREGADO")
         end)
     end
 
+-- SORTE | prévia local e integração autorizada de dado no servidor
+    HubUI.Luck={Mode="normal",Chance=50,Forced=6,Busy=false,Closed=false}
+    do
+        local state=HubUI.Luck
+        local options=Section(HubUI.LuckPage,"🍀 Sorte dos dados","Escolha como o dado de teste se comporta.")
+        local preview=Section(HubUI.LuckPage,"🎲 Prévia do dado","A prévia não altera o resultado de uma partida.")
+        preview.LayoutOrder=1
+        HubUI.LuckOptions=options
+        HubUI.LuckPreview=preview
+        state.ModeButtons={}
+        local modes={{"normal","Normal · 1/6 para cada face"},{"weighted","Sorte ajustável · chance de 6"},{"high","Sorte máxima · 80% de 4–6"},{"forced","Dado personalizado · face fixa"}}
+        function state.refresh()
+            for key,button in pairs(state.ModeButtons) do
+                local active=key==state.Mode
+                button.Text=button:GetAttribute("ModeLabel")..(active and " [ON]" or "")
+                button.BackgroundColor3=active and C.Pink or C.Panel
+            end
+            if state.Busy then state.ApplyButton.Text="Aguardando servidor..."
+            else state.ApplyButton.Text="Aplicar no servidor de teste" end
+        end
+        for _,entry in ipairs(modes) do
+            local key,label=entry[1],entry[2]
+            local button=Button(options,label,function() state.Mode=key; state.refresh() end)
+            button:SetAttribute("ModeLabel",label)
+            state.ModeButtons[key]=button
+        end
+        state.ChanceSlider=Movement.slider(options,"Chance de tirar 6 (%)",17,100,state.Chance,function(v) state.Chance=v end,HubUI.LuckPage)
+        state.ForcedSlider=Movement.slider(options,"Número personalizado",1,6,state.Forced,function(v) state.Forced=v end,HubUI.LuckPage)
+        state.Status=Label(options,"Não aplicado. Escolha uma opção para testar.",48)
+        state.ApplyButton=Button(options,"Aplicar no servidor de teste",function()
+            if state.Busy then return end
+            local remote=game:GetService("ReplicatedStorage"):FindFirstChild("CB_DiceLuck")
+            if not remote or not remote:IsA("RemoteFunction") then
+                state.Status.Text="Prévia local disponível. O servidor não integrou CB_DiceLuck."
+                return
+            end
+            local mode,chance,forced=state.Mode,state.Chance,state.Forced
+            state.Busy=true
+            state.refresh()
+            task.spawn(function()
+                local ok,accepted,message=pcall(function() return remote:InvokeServer(mode,chance,forced) end)
+                state.Busy=false
+                if state.Closed then return end
+                state.Status.Text=ok and tostring(message or (accepted and "Aplicado" or "Não autorizado")) or "Servidor indisponível."
+                state.refresh()
+            end)
+        end)
+        local dice=Instance.new("TextLabel")
+        dice.Size=UDim2.new(1,0,0,92)
+        dice.BackgroundColor3=C.Background
+        dice.BorderSizePixel=0
+        dice.Text="⚅"
+        dice.TextColor3=C.PinkLight
+        dice.TextSize=68
+        dice.Font=Enum.Font.GothamBold
+        dice.Parent=preview
+        Instance.new("UICorner",dice).CornerRadius=UDim.new(0,10)
+        local rollResult=Label(preview,"Resultado: —",27)
+        local stats=Label(preview,"Testes: 0  |  Seis: 0",32)
+        local rng=Random.new()
+        local faces={"⚀","⚁","⚂","⚃","⚄","⚅"}
+        local rolls,sixes=0,0
+        local function roll()
+            local value
+            if state.Mode=="forced" then value=state.Forced
+            elseif state.Mode=="weighted" then
+                value=(state.Chance>=100 or rng:NextNumber(0,100)<state.Chance) and 6 or rng:NextInteger(1,5)
+            elseif state.Mode=="high" then
+                value=rng:NextNumber()<0.8 and rng:NextInteger(4,6) or rng:NextInteger(1,3)
+            else value=rng:NextInteger(1,6) end
+            rolls=rolls+1
+            if value==6 then sixes=sixes+1 end
+            dice.Text=faces[value]
+            rollResult.Text="Resultado local: "..value
+            stats.Text="Testes: "..rolls.."  |  Seis: "..sixes.." ("..math.floor(100*sixes/rolls+0.5).."%)"
+            return value
+        end
+        Button(preview,"Rolar dado de teste",roll)
+        Button(preview,"Zerar estatísticas",function()
+            rolls,sixes=0,0
+            stats.Text="Testes: 0  |  Seis: 0"
+            rollResult.Text="Resultado: —"
+        end)
+        state.refresh()
+        Gui.Destroying:Connect(function()
+            state.Closed=true
+            local remote=game:GetService("ReplicatedStorage"):FindFirstChild("CB_DiceLuck")
+            if remote and remote:IsA("RemoteFunction") then
+                task.spawn(function() pcall(function() remote:InvokeServer("normal",50,6) end) end)
+            end
+        end)
+    end
+
 -- ♡ CHARLINN E BELLA | ARCOS ROSA
 --==============================================================
 
@@ -3672,6 +3818,7 @@ end)
                     movement = AppliedMovement, fly = FlySpeed,
                     killRange=HubUI.Kill.Range, killDelay=HubUI.Kill.Delay, routePoints={}, routeRepeat=HubUI.Route.Repeat, routeOrdered=HubUI.Route.Ordered, routeInterval=HubUI.Route.Interval,
                     tpPoints={},tpDelay=HubUI.TP.Delay,tpRepeat=HubUI.TP.Repeat,tpMarkers=HubUI.TP.Markers,
+                    luckMode=HubUI.Luck.Mode,luckChance=HubUI.Luck.Chance,luckForced=HubUI.Luck.Forced,
                     window = {Main.Position.X.Scale, Main.Position.X.Offset, Main.Position.Y.Scale, Main.Position.Y.Offset}}
                 for i,p in ipairs(HubUI.Route.Points) do d.routePoints[i]={p.X,p.Y,p.Z} end
                 for i,p in ipairs(HubUI.TP.Points) do d.tpPoints[i]={p.X,p.Y,p.Z} end
@@ -3738,12 +3885,18 @@ end)
                 ESPVisual.refreshPalette()
                 UpdateESP()
                 UpdateESPStatus()
-                if table.find({"utils", "esp", "hs", "farm", "kill", "tp", "config"}, d.page) then
+                if table.find({"utils", "esp", "hs", "farm", "kill", "tp", "luck", "config"}, d.page) then
                     CurrentPage = d.page
                 end
                 if type(d.window) == "table" and #d.window == 4 then
                     pcall(function() Main.Position = UDim2.new(table.unpack(d.window)) end)
                 end
+                HubUI.Luck.Mode=table.find({"normal","weighted","high","forced"},d.luckMode) and d.luckMode or "normal"
+                HubUI.Luck.Chance=math.clamp(math.floor((tonumber(d.luckChance) or 50)+0.5),17,100)
+                HubUI.Luck.Forced=math.clamp(math.floor((tonumber(d.luckForced) or 6)+0.5),1,6)
+                HubUI.Luck.ChanceSlider.set(HubUI.Luck.Chance,false)
+                HubUI.Luck.ForcedSlider.set(HubUI.Luck.Forced,false)
+                HubUI.Luck.refresh()
                 HubUI.Kill.Range=math.clamp(tonumber(d.killRange) or 50,5,300)
                 HubUI.Kill.Delay=math.clamp(tonumber(d.killDelay) or 250,250,2000)
                 HubUI.Kill.RangeSlider.set(HubUI.Kill.Range,false)
@@ -3899,7 +4052,8 @@ end)
         {Page=UtilsPage,Cards={UtilsSection,HubUI.MoveTuning}},
         {Page=HubUI.FarmPage,Cards={HubUI.FarmRoute,HubUI.FarmControl,HubUI.FarmSpecial}},
         {Page=HubUI.KillPage,Cards={HubUI.KillControl,HubUI.KillSettings}},
-        {Page=HubUI.TPPage,Cards={HubUI.TPPoints,HubUI.TPSettings}}
+        {Page=HubUI.TPPage,Cards={HubUI.TPPoints,HubUI.TPSettings}},
+        {Page=HubUI.LuckPage,Cards={HubUI.LuckOptions,HubUI.LuckPreview}}
     }
     function HubUI.updateCards(wide)
         for _, group in ipairs(HubUI.CardPages) do
